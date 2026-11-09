@@ -76,6 +76,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.antimony.hoshi.LocalHoshiUiDependencies
+import moe.antimony.hoshi.features.ai.AiExplanationViewModel
+import moe.antimony.hoshi.features.ai.popupReplyJson
+import moe.antimony.hoshi.features.ai.toAiExplainRequest
 import moe.antimony.hoshi.R
 import moe.antimony.hoshi.content.ContentLanguageProfile
 import moe.antimony.hoshi.features.audio.AudioSettings
@@ -181,6 +184,10 @@ internal fun DictionarySearchView(
     var ankiSynchronizationWarning by remember { mutableStateOf<Throwable?>(null) }
     AnkiOperationErrorDialog(ankiOperationError) { ankiOperationError = null }
     AnkiOperationErrorDialog(ankiSynchronizationWarning, R.string.anki_sync_failed) { ankiSynchronizationWarning = null }
+    val aiViewModel: AiExplanationViewModel = hiltViewModel()
+    val aiExplainReady by aiViewModel.ready.collectAsStateWithLifecycle()
+    val aiExplainButtonText = stringResource(R.string.ai_popup_button)
+    val aiExplainLoadingText = stringResource(R.string.ai_popup_loading)
     val profileState by appContainer.profileRepository.state.collectAsStateWithLifecycle()
     var rootIframeAtTop by session.rootAtTop
     var childHistories by session.childHistories
@@ -246,6 +253,9 @@ internal fun DictionarySearchView(
         rootContentLanguageProfile,
         noAudioFoundText,
         audioLoadingText,
+        aiExplainReady,
+        aiExplainButtonText,
+        aiExplainLoadingText,
     ) {
         LookupPopupHtml.renderIframeDocument(
             assets = null,
@@ -264,6 +274,9 @@ internal fun DictionarySearchView(
             fontFaceCss = fontFaceCss,
             popupScale = readerSettings.popupScale,
             contentLanguageProfile = rootContentLanguageProfile,
+            aiExplainEnabled = aiExplainReady,
+            aiExplainButtonText = aiExplainButtonText,
+            aiExplainLoadingText = aiExplainLoadingText,
         )
     }
     val currentReaderPopupIframeDocument = rememberUpdatedState(readerPopupIframeDocument)
@@ -484,6 +497,17 @@ internal fun DictionarySearchView(
                 val messageId = message.messageId ?: return
                 ankiViewModel.duplicateStatesAsync(message.valuesByHandlebar) { states ->
                     replyIframeMessage(message.popupId, messageId, readerPopupBooleanMapJson(states))
+                }
+            }
+            is ReaderLookupPopupBridgeMessage.AiExplain -> {
+                val messageId = message.messageId ?: return
+                val lookupContext = if (message.popupId == DictionarySearchRootPopupId) {
+                    searchViewModel.rootMiningContext()
+                } else {
+                    popupById(message.popupId)?.state?.ankiContext ?: return
+                }
+                aiViewModel.explainAsync(message.toAiExplainRequest(lookupContext)) { outcome ->
+                    replyIframeMessage(message.popupId, messageId, outcome.popupReplyJson(context))
                 }
             }
             is ReaderLookupPopupBridgeMessage.ShowNotes -> {

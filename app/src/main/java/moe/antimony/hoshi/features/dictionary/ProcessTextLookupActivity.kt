@@ -1,5 +1,8 @@
 package moe.antimony.hoshi.features.dictionary
 
+import moe.antimony.hoshi.features.ai.AiExplanationViewModel
+import moe.antimony.hoshi.features.ai.popupReplyJson
+import moe.antimony.hoshi.features.ai.toAiExplainRequest
 import moe.antimony.hoshi.features.display.DisplayAccentSource
 import moe.antimony.hoshi.features.reader.ReaderSettingsHostError
 import moe.antimony.hoshi.features.reader.ReaderSettingsHostViewModel
@@ -183,6 +186,10 @@ private fun ProcessTextLookupOverlay(
     }
     val ankiViewModel: AnkiViewModel = hiltViewModel()
     val ankiUiState by ankiViewModel.uiState.collectAsStateWithLifecycle()
+    val aiViewModel: AiExplanationViewModel = hiltViewModel()
+    val aiExplainReady by aiViewModel.ready.collectAsStateWithLifecycle()
+    val aiExplainButtonText = stringResource(R.string.ai_popup_button)
+    val aiExplainLoadingText = stringResource(R.string.ai_popup_loading)
     val assets = remember(context) { LookupPopupAssets.load(context) }
     val fontLibraryState by dependencies.readerFontManager.libraryState.collectAsStateWithLifecycle()
     val fontFaceCss = remember(dependencies.readerFontManager, fontLibraryState.revision) {
@@ -206,6 +213,9 @@ private fun ProcessTextLookupOverlay(
         fontFaceCss,
         noAudioFoundText,
         audioLoadingText,
+        aiExplainReady,
+        aiExplainButtonText,
+        aiExplainLoadingText,
     ) {
         LookupPopupHtml.renderIframeDocument(
             assets = null,
@@ -224,6 +234,9 @@ private fun ProcessTextLookupOverlay(
             fontFaceCss = fontFaceCss,
             popupScale = readerSettings.popupScale,
             contentLanguageProfile = contentLanguageProfile,
+            aiExplainEnabled = aiExplainReady,
+            aiExplainButtonText = aiExplainButtonText,
+            aiExplainLoadingText = aiExplainLoadingText,
         )
     }
     val currentReaderPopupIframeDocument = rememberUpdatedState(readerPopupIframeDocument)
@@ -408,6 +421,13 @@ private fun ProcessTextLookupOverlay(
                     val messageId = message.messageId ?: return
                     ankiViewModel.duplicateStatesAsync(message.valuesByHandlebar) { states ->
                         replyIframeMessage(message.popupId, messageId, readerPopupBooleanMapJson(states))
+                    }
+                }
+                is ReaderLookupPopupBridgeMessage.AiExplain -> {
+                    val popup = popupById(message.popupId) ?: return
+                    val messageId = message.messageId ?: return
+                    aiViewModel.explainAsync(message.toAiExplainRequest(popup.state.ankiContext)) { outcome ->
+                        replyIframeMessage(message.popupId, messageId, outcome.popupReplyJson(context))
                     }
                 }
                 is ReaderLookupPopupBridgeMessage.ShowNotes -> {

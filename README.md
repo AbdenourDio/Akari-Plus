@@ -57,6 +57,7 @@ This project brings [Hoshi Reader](https://github.com/Manhhao/Hoshi-Reader) to A
 - Look up words while reading, in standalone search, recursively inside definitions, or from other apps' text selections.
 - Look up Japanese and Korean inflections, group Chinese entries with equivalent pinyin, and view Kanji stroke order.
 - Sort results by frequency and customize popup styles and CSS.
+- Ask Google Gemini, with your own API key, what a looked-up word means in its sentence.
 - Use online or local word audio and choose recordings for playback and card creation.
 
 ### Profiles And Appearance
@@ -116,7 +117,7 @@ If Hoshi helps your reading, you can support development through [GitHub Sponsor
 
 Hoshi Reader Android stores imported books, dictionaries, fonts, audiobook data, reading progress, highlights, statistics, and settings locally in app storage.
 
-Hoshi Google Drive sync uses Google Play Services sign-in, with browser OAuth when Play Services is unavailable. TTU sync uses a user-configured Google Cloud OAuth device-code flow. Both request access only to files used with the app. Anki card mining talks to AnkiDroid or the configured AnkiConnect endpoint. Online or self-hosted TTS sends narration text to the selected provider. Update checks read GitHub release metadata.
+Hoshi Google Drive sync uses Google Play Services sign-in, with browser OAuth when Play Services is unavailable. TTU sync uses a user-configured Google Cloud OAuth device-code flow. Both request access only to files used with the app. Anki card mining talks to AnkiDroid or the configured AnkiConnect endpoint. Online or self-hosted TTS sends narration text to the selected provider. AI explanations send the tapped word, its sentence and the book title to Google's Gemini API with your key, only when you tap the AI button. Update checks read GitHub release metadata.
 
 ## Attribution
 

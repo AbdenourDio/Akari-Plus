@@ -268,6 +268,15 @@ internal sealed class ReaderLookupPopupBridgeMessage {
         val query: String,
     ) : ReaderLookupPopupBridgeMessage()
 
+    /** Contextual AI explanation for one entry; the host adds the popup's sentence and title. */
+    data class AiExplain(
+        override val popupId: String,
+        override val messageId: String?,
+        val expression: String,
+        val reading: String,
+        val matched: String,
+    ) : ReaderLookupPopupBridgeMessage()
+
     data class SourceHistoryRestored(
         override val popupId: String,
         override val messageId: String?,
@@ -395,6 +404,16 @@ internal sealed class ReaderLookupPopupBridgeMessage {
                     messageId = messageId ?: return null,
                     query = payload.string("body") ?: return null,
                 )
+                "aiExplain" -> {
+                    val body = payload.obj("body") ?: return null
+                    AiExplain(
+                        popupId = popupId,
+                        messageId = messageId ?: return null,
+                        expression = body.string("expression")?.takeIf(String::isNotBlank) ?: return null,
+                        reading = body.string("reading").orEmpty(),
+                        matched = body.string("matched").orEmpty(),
+                    )
+                }
                 "sourceHistoryRestored" -> {
                     val body = payload.obj("body") ?: return null
                     val offset = if (body["sentenceOffset"] is JsonNull) null else

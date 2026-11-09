@@ -34,6 +34,7 @@ Names without an extension are searchable types, not necessarily filenames.
 | Lookup submission history | `features/dictionary/DictionaryLookupHistoryRepository.kt` | Global persistent original submissions from Dictionary and external lookup entry points |
 | Word audio | `features/audio/LocalAudioRepository.kt`, `features/audio/RemoteWordAudioRepository.kt`, `AudioRequestHandler` | Ordered audio candidates shared by popup playback and Anki |
 | Anki cards and media | `features/anki/AnkiRepository.kt`, `features/anki/AnkiBackend.kt` | Backend selection, formats, duplicate checks and export |
+| AI explanations (Gemini) | `features/ai/AiExplanationRepository.kt`, `features/ai/GeminiClient.kt`, `AiSettingsRepository`, `AiExplanationViewModel` | Global settings, encrypted key, prompts/cache and the popup `aiExplain` request |
 | Hoshi/TTU Drive sync | `features/sync/GoogleDriveSyncManager.kt`, `features/sync/GoogleDriveSyncHandler.kt`, `features/sync/GoogleDriveFileTransfer.kt`, `features/sync/TtuSyncManager.kt`, `SyncStorage` | Provider protocols, state merge and background synchronization |
 | Backup, cleanup, cover publishing | `features/backup/`, `features/storage/`, `features/wallpaper/` | Repository-owned archive/cleanup operations and platform output targets |
 | Reading media cards | `features/playback/ReadingMediaMetadata.kt`, `ReadingMediaArtworkRepository`, `ReadingMediaArtwork` | Shared title/sentence metadata and playback-owned artwork loading through the book-cover thumbnail store |
@@ -288,6 +289,13 @@ Validation guidance and failure injection methods are in
   keys remain ciphertext in settings; UI drafts expose keep/remove/replace actions.
   `TtsEngineRouter` uses the selected provider consistently
   for Reader, preview and Anki, including failure recovery.
+- `GeminiClient` sends the AI key only in `x-goog-api-key`, disables redirects,
+  cancels the call with its coroutine and redacts the key from service/transport
+  errors. `AiCredentialCipher` keeps a separate Keystore alias; settings hold only
+  ciphertext, and an undecryptable key (restored backup) asks for re-entry.
+  AI settings are global, not profile-owned. Popups offer the `aiExplain` button
+  only when settings are ready; hosts add the popup's `ankiContext` sentence and
+  title, and `popup.js` renders replies as plain text, never HTML.
 
 ## Reader web ownership
 

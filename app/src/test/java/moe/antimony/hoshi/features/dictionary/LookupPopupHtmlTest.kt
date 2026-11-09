@@ -280,6 +280,16 @@ class LookupPopupHtmlTest {
     }
 
     @Test
+    fun iframePopupShellOffersAiExplanationsOnlyWhenEnabled() {
+        val enabled = LookupPopupHtml.renderIframeDocument(aiExplainEnabled = true, aiExplainLoadingText = "正在询问 Gemini…")
+        assertTrue(enabled.contains("window.aiExplainEnabled = true;"))
+        assertTrue(enabled.contains("window.aiExplainLoadingText = \"正在询问 Gemini…\";"))
+        assertTrue(enabled.contains("requestMessage('aiExplain', content)"))
+
+        assertTrue(LookupPopupHtml.renderIframeDocument().contains("window.aiExplainEnabled = false;"))
+    }
+
+    @Test
     fun iframePopupShellKeepsExternalLocalAudioSourceWhenBuiltInLocalAudioIsOff() {
         val html = LookupPopupHtml.renderIframeDocument(
             audioSettings = AudioSettings().addSource(

@@ -1879,7 +1879,10 @@ function createButtonSlot(kind, entryIndex, enabled = true, formatId = null, for
         'data-format-icon': formatIcon
     });
     slot.type = 'button';
-    slot.setAttribute('aria-label', kind === 'audio' ? 'Play audio' : kind === 'notes' ? 'Show Anki notes' : 'Add to Anki');
+    slot.setAttribute('aria-label', kind === 'audio' ? 'Play audio'
+        : kind === 'notes' ? 'Show Anki notes'
+        : kind === 'ai' ? (window.aiExplainButtonText || 'Explain in context')
+        : 'Add to Anki');
     let audioLongPressTimer = null;
     let audioLongPressed = false;
     let audioPointerStart = null;
@@ -1934,6 +1937,8 @@ function createButtonSlot(kind, entryIndex, enabled = true, formatId = null, for
             mineEntryAtIndex(entryIndex, formatId, buttonsContainer);
         } else if (kind === 'notes') {
             showNotesAtIndex(entryIndex, formatId);
+        } else if (kind === 'ai') {
+            explainEntryAtIndex(entryIndex, slot);
         }
     });
     slot.appendChild(el('span', { className: 'button-slot-icon' }));
@@ -1972,6 +1977,7 @@ function applyButtonSlotVisualState(slot) {
     const iconName = kind === 'audio'
         ? (state === 'error' ? 'volume_off' : 'volume_up')
         : kind === 'notes' ? 'search'
+        : kind === 'ai' ? 'auto_awesome'
         : formatIcon === 'circle' ? (state === 'duplicate' ? 'check_circle' : 'add_circle')
         : formatIcon === 'diamond' ? (state === 'duplicate' ? 'diamond_fill' : 'diamond')
         : (state === 'duplicate' ? 'check_box' : 'add_box');
@@ -2190,9 +2196,85 @@ function createEntryHeader(entry, idx) {
         buttonsContainer.appendChild(createButtonSlot('audio', idx));
     }
 
+    if (window.aiExplainEnabled) {
+        buttonsContainer.appendChild(createButtonSlot('ai', idx));
+    }
+
     header.appendChild(buttonsContainer);
 
     return header;
+}
+
+// Contextual AI explanation shown under an entry header. Native code adds the sentence and book title.
+async function explainEntryAtIndex(entryIndex, slot) {
+    const entry = window.lookupEntries?.[entryIndex];
+    const entryDiv = slot?.closest('.entry');
+    const header = entryDiv?.querySelector(':scope > .entry-header');
+    if (!entry || !entryDiv || !header) return;
+
+    let box = entryDiv.querySelector(':scope > .ai-explanation');
+    if (box && box.dataset.state === 'loading') return;
+    if (box && box.dataset.state === 'done') {
+        box.hidden = !box.hidden;
+        return;
+    }
+    if (!box) {
+        box = el('div', { className: 'ai-explanation' });
+        header.insertAdjacentElement('afterend', box);
+    }
+    box.hidden = false;
+    box.dataset.state = 'loading';
+    box.replaceChildren(el('div', {
+        className: 'ai-explanation-status',
+        textContent: window.aiExplainLoadingText || 'Asking Gemini…'
+    }));
+    updateButtonSlot(slot, { enabled: false });
+
+    let reply = null;
+    try {
+        reply = await webkit.messageHandlers.aiExplain.postMessage({
+            expression: entry.expression || '',
+            reading: entry.reading || '',
+            matched: entry.matched || ''
+        });
+    } catch (e) {
+        reply = { ok: false, error: String(e?.message || e) };
+    }
+    updateButtonSlot(slot, { enabled: true });
+
+    if (reply?.ok && reply.text) {
+        box.dataset.state = 'done';
+        box.replaceChildren(...renderAiExplanationLines(reply.text));
+    } else {
+        // Failures can be retried by tapping the button again.
+        box.dataset.state = 'error';
+        box.replaceChildren(el('div', {
+            className: 'ai-explanation-error',
+            textContent: reply?.error || 'Gemini request failed.'
+        }));
+    }
+}
+
+// Plain-text rendering only: model output never becomes HTML.
+function renderAiExplanationLines(text) {
+    return String(text)
+        .replace(/\r\n?/g, '\n')
+        .split('\n')
+        .map(line => line.trim().replace(/^[-*•]\s+/, '').replace(/\*\*|__/g, '').replace(/^#+\s*/, ''))
+        .filter(line => line.length > 0)
+        .map(line => {
+            const row = el('div', { className: 'ai-explanation-line' });
+            const labelMatch = line.match(/^([^:：]{1,24})[:：]\s*(.*)$/);
+            if (labelMatch && labelMatch[2]) {
+                row.append(
+                    el('span', { className: 'ai-explanation-label', textContent: labelMatch[1] + ': ' }),
+                    document.createTextNode(labelMatch[2])
+                );
+            } else {
+                row.textContent = line;
+            }
+            return row;
+        });
 }
 
 function createGlossarySection(dictName, contents, isFirst, entryIdx) {

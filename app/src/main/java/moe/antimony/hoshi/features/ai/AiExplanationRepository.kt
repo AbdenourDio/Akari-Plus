@@ -1,0 +1,102 @@
+package moe.antimony.hoshi.features.ai
+
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Generates contextual word explanations; identical requests are answered from a small in-memory cache. */
+@Singleton
+class AiExplanationRepository internal constructor(
+    private val settingsRepository: AiSettingsRepository,
+    private val generate: suspend (apiKey: String, model: String, prompt: GeminiPrompt) -> String,
+) {
+    @Inject constructor(settingsRepository: AiSettingsRepository, client: GeminiClient) :
+        this(settingsRepository, client::generate)
+
+    private val cache = object : LinkedHashMap<CacheKey, String>(CacheSize, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<CacheKey, String>?): Boolean = size > CacheSize
+    }
+
+    suspend fun explain(request: AiExplainRequest): String {
+        val settings = settingsRepository.current()
+        val normalized = request.normalized()
+        if (normalized.expression.isEmpty()) throw AiException(AiFailure.EmptyResponse, "No word to explain")
+        val key = CacheKey(settings.model, settings.explanationLanguage, normalized)
+        synchronized(cache) { cache[key] }?.let { return it }
+        val apiKey = settingsRepository.apiKey(settings)
+        val text = generate(apiKey, settings.model, AiPrompts.explanation(normalized, settings.explanationLanguage))
+        synchronized(cache) { cache[key] = text }
+        return text
+    }
+
+    /** Cheap round trip used by the settings screen to confirm the key and model work. */
+    suspend fun testConnection(): String {
+        val settings = settingsRepository.current()
+        val apiKey = settingsRepository.apiKey(settings)
+        return generate(apiKey, settings.model, AiPrompts.connectionTest())
+    }
+
+    private data class CacheKey(val model: String, val language: String, val request: AiExplainRequest)
+
+    private companion object {
+        const val CacheSize = 64
+    }
+}
+
+internal fun AiExplainRequest.normalized(): AiExplainRequest {
+    val expression = expression.trim()
+    val matched = matched.trim()
+    val sentence = sentence.trim().take(MaxSentenceLength)
+    return AiExplainRequest(
+        expression = expression,
+        reading = reading.trim().takeIf { it != expression }.orEmpty(),
+        matched = matched.takeIf { it != expression }.orEmpty(),
+        // A sentence that is just the word itself (typed searches) gives no context.
+        sentence = sentence.takeIf { it != expression && it != matched }.orEmpty(),
+        documentTitle = documentTitle?.trim()?.takeIf(String::isNotEmpty),
+    )
+}
+
+private const val MaxSentenceLength = 600
+
+internal object AiPrompts {
+    fun explanation(request: AiExplainRequest, language: String): GeminiPrompt {
+        val lang = language.trim().ifEmpty { AiSettings.DefaultExplanationLanguage }
+        val hasContext = request.sentence.isNotEmpty()
+        val system = if (hasContext) {
+            """
+            You help a learner who is reading a Japanese text and tapped one word.
+            Explain what the word means in this specific sentence, writing in $lang.
+            Answer in plain text only (no markdown, no bullet symbols, no headings), using exactly these three lines, with the labels written in $lang:
+            Meaning: the sense used here, in one short sentence.
+            Notes: why it means that here — mention conjugation, grammar, particles, set phrases or nuance only if they matter. One or two sentences.
+            Translation: a natural $lang translation of the whole sentence.
+            Keep the whole answer under 90 words.
+            """.trimIndent()
+        } else {
+            """
+            You help a Japanese learner who looked up one word without surrounding text.
+            Explain the word, writing in $lang.
+            Answer in plain text only (no markdown, no bullet symbols, no headings), using exactly these three lines, with the labels written in $lang:
+            Meaning: its main sense or senses, briefly.
+            Usage: how and when it is typically used, including register or nuance.
+            Example: one short natural Japanese example sentence followed by its $lang translation in parentheses.
+            Keep the whole answer under 90 words.
+            """.trimIndent()
+        }
+        val user = buildString {
+            if (request.matched.isNotEmpty()) appendLine("Word as it appears: ${request.matched}")
+            appendLine("Dictionary form: ${request.expression}")
+            if (request.reading.isNotEmpty()) appendLine("Reading: ${request.reading}")
+            if (hasContext) appendLine("Sentence: ${request.sentence}")
+            request.documentTitle?.let { appendLine("Source: $it") }
+        }.trim()
+        return GeminiPrompt(systemInstruction = system, userText = user)
+    }
+
+    fun connectionTest(): GeminiPrompt = GeminiPrompt(
+        systemInstruction = "Reply with the single word OK.",
+        userText = "Connection test",
+        maxOutputTokens = 64,
+        temperature = 0.0,
+    )
+}

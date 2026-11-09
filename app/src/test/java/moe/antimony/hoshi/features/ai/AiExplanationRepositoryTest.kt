@@ -1,0 +1,116 @@
+package moe.antimony.hoshi.features.ai
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+class AiExplanationRepositoryTest {
+
+    /** Reversible stand-in for the Keystore cipher. */
+    private class FakeCredentials : AiCredentialStore {
+        override suspend fun encrypt(value: String) = "enc:" + value.reversed()
+        override suspend fun decrypt(value: String) = value.removePrefix("enc:").reversed()
+    }
+
+    /** In-memory store: file-backed DataStore cannot replace its file on Windows test hosts. */
+    private class InMemoryPreferences : DataStore<Preferences> {
+        private val state = MutableStateFlow(emptyPreferences())
+        private val mutex = Mutex()
+        override val data: Flow<Preferences> = state
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+            mutex.withLock { transform(state.value).also { state.value = it } }
+    }
+
+    private fun settingsRepository() = AiSettingsRepository(InMemoryPreferences(), FakeCredentials())
+
+    @Test
+    fun defaultsAreReadyOnlyAfterAKeyIsSaved() = runBlocking {
+        val settings = settingsRepository()
+        val initial = settings.settings.first()
+        assertEquals(AiSettings.DefaultModel, initial.model)
+        assertEquals("English", initial.explanationLanguage)
+        assertFalse(initial.isReady)
+
+        assertFalse(settings.saveApiKey("  has space  inside "))
+        assertTrue(settings.saveApiKey("  AIzaKey  "))
+        val saved = settings.settings.first()
+        assertTrue(saved.isReady)
+        assertFalse(saved.encryptedApiKey.contains("AIzaKey"))
+        assertEquals("AIzaKey", settings.apiKey(saved))
+
+        settings.removeApiKey()
+        assertFalse(settings.settings.first().hasApiKey)
+    }
+
+    @Test
+    fun explanationSendsSentenceContextAndCachesRepeats() = runBlocking {
+        val settings = settingsRepository()
+        settings.saveApiKey("AIzaKey")
+        settings.update { it.copy(explanationLanguage = "French", model = "gemini-3.8-flash") }
+        val calls = mutableListOf<Triple<String, String, GeminiPrompt>>()
+        val repository = AiExplanationRepository(settings) { key, model, prompt ->
+            calls += Triple(key, model, prompt)
+            "Meaning: lire"
+        }
+        val request = AiExplainRequest(
+            expression = "読む",
+            reading = "よむ",
+            matched = "読んだ",
+            sentence = "昨日、本を読んだ。",
+            documentTitle = "Book",
+        )
+
+        assertEquals("Meaning: lire", repository.explain(request))
+        assertEquals("Meaning: lire", repository.explain(request))
+
+        assertEquals(1, calls.size)
+        val (key, model, prompt) = calls.single()
+        assertEquals("AIzaKey", key)
+        assertEquals("gemini-3.8-flash", model)
+        assertTrue(prompt.systemInstruction.contains("French"))
+        assertTrue(prompt.systemInstruction.contains("in this specific sentence"))
+        assertTrue(prompt.userText.contains("Word as it appears: 読んだ"))
+        assertTrue(prompt.userText.contains("Dictionary form: 読む"))
+        assertTrue(prompt.userText.contains("Sentence: 昨日、本を読んだ。"))
+        assertTrue(prompt.userText.contains("Source: Book"))
+    }
+
+    @Test
+    fun typedSearchWithoutSentenceAsksForGeneralExplanation() = runBlocking {
+        val settings = settingsRepository()
+        settings.saveApiKey("AIzaKey")
+        var captured: GeminiPrompt? = null
+        val repository = AiExplanationRepository(settings) { _, _, prompt -> captured = prompt; "ok" }
+
+        repository.explain(AiExplainRequest(expression = "読む", reading = "よむ", matched = "読む", sentence = "読む"))
+
+        val prompt = captured!!
+        assertTrue(prompt.systemInstruction.contains("without surrounding text"))
+        assertFalse(prompt.userText.contains("Sentence:"))
+        assertFalse(prompt.userText.contains("Word as it appears"))
+    }
+
+    @Test
+    fun missingKeyFailsBeforeAnyRequest() = runBlocking {
+        var called = false
+        val repository = AiExplanationRepository(settingsRepository()) { _, _, _ -> called = true; "" }
+        try {
+            repository.explain(AiExplainRequest(expression = "読む"))
+            fail("Expected failure")
+        } catch (error: AiException) {
+            assertEquals(AiFailure.MissingApiKey, error.failure)
+        }
+        assertFalse(called)
+    }
+}

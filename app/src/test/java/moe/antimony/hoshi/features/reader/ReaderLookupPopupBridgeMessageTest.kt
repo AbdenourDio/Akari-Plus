@@ -25,6 +25,22 @@ class ReaderLookupPopupBridgeMessageTest {
     }
 
     @Test
+    fun parsesAiExplainRequestsAndRejectsMissingWordOrReplyId() {
+        assertEquals(
+            ReaderLookupPopupBridgeMessage.AiExplain("p1", "7", expression = "読む", reading = "よむ", matched = "読んだ"),
+            ReaderLookupPopupBridgeMessage.fromJson(
+                """{"name":"aiExplain","popupId":"p1","id":"7","body":{"expression":"読む","reading":"よむ","matched":"読んだ"}}""",
+            ),
+        )
+        assertEquals(
+            ReaderLookupPopupBridgeMessage.AiExplain("p1", "7", expression = "猫", reading = "", matched = ""),
+            ReaderLookupPopupBridgeMessage.fromJson("""{"name":"aiExplain","popupId":"p1","id":"7","body":{"expression":"猫"}}"""),
+        )
+        assertNull(ReaderLookupPopupBridgeMessage.fromJson("""{"name":"aiExplain","popupId":"p1","id":"7","body":{"expression":" "}}"""))
+        assertNull(ReaderLookupPopupBridgeMessage.fromJson("""{"name":"aiExplain","popupId":"p1","body":{"expression":"猫"}}"""))
+    }
+
+    @Test
     fun parsesReaderPopupBridgeMessages() {
         assertEquals(
             ReaderLookupPopupBridgeMessage.OpenLink(

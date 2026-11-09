@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Link
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import moe.antimony.hoshi.R
+import moe.antimony.hoshi.features.ai.AiSettingsView
 import moe.antimony.hoshi.features.anki.AnkiConnectView
 import moe.antimony.hoshi.features.audio.AudioSettingsView
 import moe.antimony.hoshi.features.backup.BackupSettingsView
@@ -74,6 +76,13 @@ fun AdvancedSettingsView(
     }
     if (destination == AdvancedDestination.AnkiConnect) {
         AnkiConnectView(
+            onClose = { destination = null },
+            modifier = modifier,
+        )
+        return
+    }
+    if (destination == AdvancedDestination.AiExplanations) {
+        AiSettingsView(
             onClose = { destination = null },
             modifier = modifier,
         )
@@ -151,9 +160,11 @@ internal enum class AdvancedDestination {
     Syncing,
     AnkiConnect,
     BookCoverWallpaper,
+    AiExplanations,
 }
 
 internal enum class AdvancedSettingsIcon {
+    Sparkle,
     Speaker,
     Voice,
     Waveform,
@@ -175,6 +186,15 @@ internal data class AdvancedSettingsSection(
 
 internal fun advancedSettingsSections(): List<AdvancedSettingsSection> =
     listOf(
+        AdvancedSettingsSection(
+            rows = listOf(
+                AdvancedSettingsRow(
+                    titleRes = R.string.ai_settings_title,
+                    destination = AdvancedDestination.AiExplanations,
+                    icon = AdvancedSettingsIcon.Sparkle,
+                ),
+            ),
+        ),
         AdvancedSettingsSection(
             rows = listOf(
                 AdvancedSettingsRow(
@@ -226,6 +246,7 @@ internal fun advancedSettingsSections(): List<AdvancedSettingsSection> =
 
 private fun AdvancedSettingsIcon.imageVector(): ImageVector =
     when (this) {
+        AdvancedSettingsIcon.Sparkle -> Icons.Rounded.AutoAwesome
         AdvancedSettingsIcon.Speaker -> Icons.AutoMirrored.Rounded.VolumeUp
         AdvancedSettingsIcon.Voice -> Icons.Rounded.RecordVoiceOver
         AdvancedSettingsIcon.Waveform -> Icons.Rounded.GraphicEq

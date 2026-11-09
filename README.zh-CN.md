@@ -57,6 +57,7 @@ Hoshi Reader Android 是一款面向日语、英语、汉语与韩语沉浸学�
 - 阅读查词、独立辞典搜索、释义内递归查询，以及其他 App 的选词查询。
 - 支持日语与韩语词形还原、按等价拼音归并汉语词条和查看汉字笔顺。
 - 词频排序、自定义弹窗样式与 CSS。
+- 使用你自己的 API 密钥，让 Google Gemini 解释所查词语在句中的含义。
 - 在线与本地单词发音，可选择用于播放和制卡的录音。
 
 ### 配置与外观
@@ -130,7 +131,7 @@ App 交互指南可以参考这篇 Hoshi Reader iOS 使用文档：[Hoshi Reader
 
 Hoshi Reader Android 会把导入的书籍、辞典、字体、有声书数据、阅读进度、高亮、统计和设置保存在 App 本地存储中。
 
-Hoshi Google Drive 同步使用 Google Play Services 登录，不可用时使用浏览器 OAuth；TTU 同步使用由用户配置的 Google Cloud OAuth 设备代码流程。两者只请求访问与 App 关联的文件。Anki 制卡会与 AnkiDroid 或已配置的 AnkiConnect 地址通信。在线或自托管 TTS 会将朗读文本发送给所选服务。更新检查会读取 GitHub Release 元数据。
+Hoshi Google Drive 同步使用 Google Play Services 登录，不可用时使用浏览器 OAuth；TTU 同步使用由用户配置的 Google Cloud OAuth 设备代码流程。两者只请求访问与 App 关联的文件。Anki 制卡会与 AnkiDroid 或已配置的 AnkiConnect 地址通信。在线或自托管 TTS 会将朗读文本发送给所选服务。仅在点击 AI 按钮时，AI 释义才会使用你的密钥将所点词语、所在句子和书名发送到 Google 的 Gemini API。更新检查会读取 GitHub Release 元数据。
 
 ## 鸣谢
 

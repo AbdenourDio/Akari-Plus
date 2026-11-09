@@ -82,6 +82,9 @@ internal object LookupPopupHtml {
         fontFaceCss: String = "",
         popupScale: Double = 1.0,
         contentLanguageProfile: ContentLanguageProfile = ContentLanguageProfile.Default,
+        aiExplainEnabled: Boolean = false,
+        aiExplainButtonText: String = "Explain in context",
+        aiExplainLoadingText: String = "Asking Gemini…",
     ): String {
         val normalizedSettings = settings.normalized()
         val collapsedDictionaries = dictionaryNamesJson(normalizedSettings.collapsedDictionaries)
@@ -195,6 +198,7 @@ internal object LookupPopupHtml {
                             showNotes: { postMessage: function(content) { return window.HoshiAndroidPopup.requestMessage('showNotes', content); } },
                             getEntry: { postMessage: function(index) { return window.HoshiAndroidPopup.requestMessage('getEntry', index); } },
                             lookupRedirect: { postMessage: function(query) { return window.HoshiAndroidPopup.requestMessage('lookupRedirect', query); } },
+                            aiExplain: { postMessage: function(content) { return window.HoshiAndroidPopup.requestMessage('aiExplain', content); } },
                             sourceHistoryRestored: { postMessage: function(offset) { window.HoshiAndroidPopup.postMessage('sourceHistoryRestored', { sentenceOffset: offset }); } },
                             kanjiRedirect: { postMessage: function(kanji) { return window.HoshiAndroidPopup.requestMessage('kanjiRedirect', kanji); } },
                             kanjiRedirectCommitted: { postMessage: function() { window.HoshiAndroidPopup.postMessage('kanjiRedirectCommitted'); } }
@@ -227,6 +231,9 @@ internal object LookupPopupHtml {
                     window.ankiFormats = ${ankiFormatsJson(ankiSettings)};
                     window.ankiBackendAvailable = ${ankiSettings.isBackendAvailable};
                     window.disableShowNotes = ${ankiSettings.disableShowNotes};
+                    window.aiExplainEnabled = $aiExplainEnabled;
+                    window.aiExplainButtonText = ${JsonPrimitive(aiExplainButtonText)};
+                    window.aiExplainLoadingText = ${JsonPrimitive(aiExplainLoadingText)};
                     window.customCSS = ${JsonPrimitive(normalizedSettings.customCSS)};
                     window.swipeThreshold = $effectiveSwipeThreshold;
                     window.reducedMotionScrolling = $reducedMotionScrolling;

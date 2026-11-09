@@ -66,6 +66,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import moe.antimony.hoshi.LocalHoshiUiDependencies
+import moe.antimony.hoshi.features.ai.AiExplanationViewModel
+import moe.antimony.hoshi.features.ai.popupReplyJson
+import moe.antimony.hoshi.features.ai.toAiExplainRequest
 import moe.antimony.hoshi.features.settings.SettingsContent
 import moe.antimony.hoshi.features.settings.SettingsLoadState
 import moe.antimony.hoshi.features.settings.settingsLoadStates
@@ -335,6 +338,10 @@ fun ReaderWebView(
     var fullscreenImage by remember { mutableStateOf<ReaderFullscreenImage?>(null) }
     val ankiViewModel: AnkiViewModel = hiltViewModel()
     val ankiUiState by ankiViewModel.uiState.collectAsStateWithLifecycle()
+    val aiViewModel: AiExplanationViewModel = hiltViewModel()
+    val aiExplainReady by aiViewModel.ready.collectAsStateWithLifecycle()
+    val aiExplainButtonText = stringResource(R.string.ai_popup_button)
+    val aiExplainLoadingText = stringResource(R.string.ai_popup_loading)
     val popupAssets = remember(context) { LookupPopupAssets.load(context) }
     val readerPopupBridgeHolder = remember { ReaderLookupPopupBridgeCallbackHolder() }
     val popupDarkMode = effectiveSettings.usesDarkInterface(systemDarkTheme)
@@ -359,6 +366,9 @@ fun ReaderWebView(
         popupContentLanguageProfile,
         noAudioFoundText,
         audioLoadingText,
+        aiExplainReady,
+        aiExplainButtonText,
+        aiExplainLoadingText,
     ) {
         LookupPopupHtml.renderIframeDocument(
             assets = null,
@@ -377,6 +387,9 @@ fun ReaderWebView(
             fontFaceCss = fontManager.popupFontFaceCss(),
             popupScale = effectiveSettings.popupScale,
             contentLanguageProfile = popupContentLanguageProfile,
+            aiExplainEnabled = aiExplainReady,
+            aiExplainButtonText = aiExplainButtonText,
+            aiExplainLoadingText = aiExplainLoadingText,
         )
     }
     val currentReaderPopupIframeDocument = rememberUpdatedState(readerPopupIframeDocument)
@@ -1014,6 +1027,13 @@ fun ReaderWebView(
             is ReaderLookupPopupBridgeMessage.DuplicateCheck -> {
                 ankiViewModel.duplicateStatesAsync(message.valuesByHandlebar) { states ->
                     replyReaderPopupMessage(message.popupId, message.messageId ?: return@duplicateStatesAsync, readerPopupBooleanMapJson(states))
+                }
+            }
+            is ReaderLookupPopupBridgeMessage.AiExplain -> {
+                val popup = popupById(message.popupId) ?: return
+                val messageId = message.messageId ?: return
+                aiViewModel.explainAsync(message.toAiExplainRequest(popup.state.ankiContext)) { outcome ->
+                    replyReaderPopupMessage(message.popupId, messageId, outcome.popupReplyJson(context))
                 }
             }
             is ReaderLookupPopupBridgeMessage.ShowNotes -> {

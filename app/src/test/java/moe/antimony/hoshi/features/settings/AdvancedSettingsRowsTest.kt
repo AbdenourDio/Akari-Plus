@@ -13,6 +13,7 @@ class AdvancedSettingsRowsTest {
 
         assertEquals(
             listOf(
+                listOf(R.string.ai_settings_title),
                 listOf(R.string.advanced_audio, R.string.tts_title, R.string.advanced_sasayaki_audiobooks),
                 listOf(R.string.sync_title, R.string.anki_connect_use),
                 listOf(R.string.settings_book_cover_wallpaper),
@@ -28,6 +29,8 @@ class AdvancedSettingsRowsTest {
             it.destination == AdvancedDestination.BookCoverWallpaper
         }
 
+        val aiRow = sections.flatMap { it.rows }.single { it.destination == AdvancedDestination.AiExplanations }
+        assertEquals(AdvancedSettingsIcon.Sparkle, aiRow.icon)
         assertEquals(AdvancedSettingsIcon.Cloud, syncRow.icon)
         assertEquals(AdvancedSettingsIcon.AnkiConnect, ankiConnectRow.icon)
         assertEquals(AdvancedSettingsIcon.ExternalDrive, backupRow.icon)
