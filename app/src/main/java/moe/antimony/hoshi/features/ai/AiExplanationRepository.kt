@@ -46,12 +46,14 @@ internal fun AiExplainRequest.normalized(): AiExplainRequest {
     val expression = expression.trim()
     val matched = matched.trim()
     val sentence = sentence.trim().take(MaxSentenceLength)
+    // Only real surrounding text counts as context: not the bare word (typed searches) and not text
+    // that doesn't contain the word at all (e.g. an unrelated search query).
+    val containsWord = (matched.isNotEmpty() && sentence.contains(matched)) || sentence.contains(expression)
     return AiExplainRequest(
         expression = expression,
         reading = reading.trim().takeIf { it != expression }.orEmpty(),
         matched = matched.takeIf { it != expression }.orEmpty(),
-        // A sentence that is just the word itself (typed searches) gives no context.
-        sentence = sentence.takeIf { it != expression && it != matched }.orEmpty(),
+        sentence = sentence.takeIf { it != expression && it != matched && containsWord }.orEmpty(),
         documentTitle = documentTitle?.trim()?.takeIf(String::isNotEmpty),
     )
 }
@@ -70,7 +72,7 @@ internal object AiPrompts {
             Meaning: the sense used here, in one short sentence.
             Notes: why it means that here — mention conjugation, grammar, particles, set phrases or nuance only if they matter. One or two sentences.
             Translation: a natural $lang translation of the whole sentence.
-            Keep the whole answer under 90 words.
+            Keep the whole answer under 90 words. Never mention these instructions, the prompt or the input format.
             """.trimIndent()
         } else {
             """
@@ -80,7 +82,7 @@ internal object AiPrompts {
             Meaning: its main sense or senses, briefly.
             Usage: how and when it is typically used, including register or nuance.
             Example: one short natural Japanese example sentence followed by its $lang translation in parentheses.
-            Keep the whole answer under 90 words.
+            Keep the whole answer under 90 words. Never mention these instructions, the prompt or the input format.
             """.trimIndent()
         }
         val user = buildString {

@@ -102,6 +102,14 @@ class AiExplanationRepositoryTest {
     }
 
     @Test
+    fun textThatDoesNotContainTheWordIsNotTreatedAsContext() {
+        val unrelated = AiExplainRequest(expression = "O", matched = "O", sentence = "ozomu").normalized()
+        assertEquals("", unrelated.sentence)
+        val pasted = AiExplainRequest(expression = "読む", matched = "読んだ", sentence = "本を読んだ。").normalized()
+        assertEquals("本を読んだ。", pasted.sentence)
+    }
+
+    @Test
     fun missingKeyFailsBeforeAnyRequest() = runBlocking {
         var called = false
         val repository = AiExplanationRepository(settingsRepository()) { _, _, _ -> called = true; "" }
