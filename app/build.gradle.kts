@@ -12,7 +12,9 @@ val rustProjectDir = file("src/main/rust/hoshiepub")
 val uniffiOutDir = layout.buildDirectory.dir("generated/source/uniffi/main/kotlin").get().asFile
 val rustDebugJniLibsDir = layout.buildDirectory.dir("jniLibs/debug").get().asFile
 val rustReleaseJniLibsDir = layout.buildDirectory.dir("jniLibs/release").get().asFile
-val cargo = System.getenv("HOME") + "/.cargo/bin/cargo"
+val isWindowsHost = System.getProperty("os.name").lowercase().contains("win")
+val cargoHome = System.getenv("CARGO_HOME") ?: (System.getenv("HOME") ?: System.getProperty("user.home")) + "/.cargo"
+val cargo = cargoHome + "/bin/cargo" + if (isWindowsHost) ".exe" else ""
 val androidNdkHome = System.getenv("ANDROID_NDK_HOME") ?: "/opt/homebrew/share/android-ndk"
 val secrets = Properties().apply {
     val secretsFile = rootProject.file("secrets.properties")
@@ -65,6 +67,8 @@ val hostLibExtension = when {
     System.getProperty("os.name").lowercase().contains("win") -> "dll"
     else -> "so"
 }
+// Windows cdylibs have no "lib" prefix.
+val hostLibFileName = if (isWindowsHost) "hoshiepub.dll" else "libhoshiepub.$hostLibExtension"
 
 android {
     namespace = "moe.antimony.hoshi"
@@ -225,7 +229,7 @@ val buildRustHost by tasks.registering(Exec::class) {
         rustProjectDir.resolve("uniffi.toml"),
     )
     inputs.dir(rustProjectDir.resolve("src"))
-    outputs.file(rustProjectDir.resolve("target/debug/libhoshiepub.$hostLibExtension"))
+    outputs.file(rustProjectDir.resolve("target/debug/$hostLibFileName"))
 
     commandLine(cargo, "build", "--lib")
 }
@@ -234,7 +238,7 @@ val generateUniffiKotlin by tasks.registering(Exec::class) {
     dependsOn(buildRustHost)
     workingDir = rustProjectDir
 
-    val hostLibPath = rustProjectDir.resolve("target/debug/libhoshiepub.$hostLibExtension")
+    val hostLibPath = rustProjectDir.resolve("target/debug/$hostLibFileName")
 
     inputs.file(hostLibPath)
     inputs.file(rustProjectDir.resolve("uniffi.toml"))

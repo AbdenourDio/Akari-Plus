@@ -397,6 +397,17 @@ painted image pixels without using books or preferences. The deferred case needs
 
 ## Specialized build and service setup
 
+### Windows host builds
+
+Cargo is resolved from `CARGO_HOME` (fallback `~/.cargo`) and the host cdylib is
+`hoshiepub.dll` (no `lib` prefix). With the `x86_64-pc-windows-gnu` host toolchain,
+`windows-sys` raw-dylib needs GNU `dlltool` plus `as`; Rust's bundled MinGW lacks
+`as`, so put MSYS2 `mingw-w64-x86_64-binutils` on `PATH` (rustflags in Cargo config
+do not reach host build dependencies when `cargo ndk` cross-compiles). If the
+separate Kotlin daemon cannot connect, set
+`kotlin.compiler.execution.strategy=in-process` in the user-level
+`gradle.properties`.
+
 ### Google Drive browser authentication
 
 Copy `secrets.properties.example` to ignored `secrets.properties`; set
