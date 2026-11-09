@@ -17,6 +17,7 @@ import kotlinx.serialization.json.put
 import moe.antimony.hoshi.R
 import moe.antimony.hoshi.features.anki.AnkiMiningContext
 import moe.antimony.hoshi.features.reader.ReaderLookupPopupBridgeMessage
+import moe.antimony.hoshi.features.reader.ReaderSelectionData
 import moe.antimony.hoshi.ui.ErrorDiagnosticEvents
 import moe.antimony.hoshi.ui.UiText
 import moe.antimony.hoshi.ui.resolve
@@ -63,13 +64,21 @@ internal fun aiFailureText(error: Exception): UiText {
     return if (detail != null) UiText.Joined(listOf(base, UiText.Literal(detail))) else base
 }
 
-/** The popup sends the entry; the host's popup state supplies the sentence and book title. */
-internal fun ReaderLookupPopupBridgeMessage.AiExplain.toAiExplainRequest(context: AnkiMiningContext) = AiExplainRequest(
+/**
+ * The popup sends the entry; the host's popup state supplies the sentence and book title, and the
+ * originating [selection] (when there is one) the surrounding text.
+ */
+internal fun ReaderLookupPopupBridgeMessage.AiExplain.toAiExplainRequest(
+    context: AnkiMiningContext,
+    selection: ReaderSelectionData? = null,
+) = AiExplainRequest(
     expression = expression,
     reading = reading,
     matched = matched,
     sentence = context.sentence,
     documentTitle = context.documentTitle,
+    contextBefore = selection?.contextBefore.orEmpty(),
+    contextAfter = selection?.contextAfter.orEmpty(),
 )
 
 /** JSON body resolved by `popup.js` for an `aiExplain` request. */

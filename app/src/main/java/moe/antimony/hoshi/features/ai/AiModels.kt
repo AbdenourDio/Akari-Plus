@@ -40,6 +40,9 @@ data class AiExplainRequest(
     val matched: String = "",
     val sentence: String = "",
     val documentTitle: String? = null,
+    /** Surrounding text, used only to resolve references and nuance in [sentence]. */
+    val contextBefore: String = "",
+    val contextAfter: String = "",
 )
 
 enum class AiFailure(@param:StringRes val messageRes: Int) {

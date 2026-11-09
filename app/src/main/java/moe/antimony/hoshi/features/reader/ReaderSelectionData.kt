@@ -6,6 +6,9 @@ data class ReaderSelectionData(
     val rect: ReaderSelectionRect,
     val normalizedOffset: Int?,
     val sentenceOffset: Int? = null,
+    /** Whole sentences just before/after [sentence] (possibly from neighbouring paragraphs). */
+    val contextBefore: String = "",
+    val contextAfter: String = "",
 )
 
 data class ReaderSelectionRect(

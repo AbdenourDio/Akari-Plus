@@ -94,7 +94,9 @@ class ReaderLookupPopupBridgeMessageTest {
                     "sentence":"食べる。",
                     "rect":{"x":12.0,"y":34.0,"width":56.0,"height":18.0},
                     "normalizedOffset":3,
-                    "sentenceOffset":1
+                    "sentenceOffset":1,
+                    "contextBefore":"お腹が空いた。",
+                    "contextAfter":"美味しい。"
                   }
                 }
             """.trimIndent(),
@@ -105,6 +107,8 @@ class ReaderLookupPopupBridgeMessageTest {
         assertEquals("食べる", selection.text)
         assertEquals(12.0, selection.rect.x, 0.0)
         assertEquals(3, selection.normalizedOffset)
+        assertEquals("お腹が空いた。", selection.contextBefore)
+        assertEquals("美味しい。", selection.contextAfter)
 
         assertEquals(
             ReaderLookupPopupBridgeMessage.DuplicateCheck(

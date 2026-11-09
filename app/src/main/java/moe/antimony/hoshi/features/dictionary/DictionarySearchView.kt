@@ -501,12 +501,9 @@ internal fun DictionarySearchView(
             }
             is ReaderLookupPopupBridgeMessage.AiExplain -> {
                 val messageId = message.messageId ?: return
-                val lookupContext = if (message.popupId == DictionarySearchRootPopupId) {
-                    searchViewModel.rootMiningContext()
-                } else {
-                    popupById(message.popupId)?.state?.ankiContext ?: return
-                }
-                aiViewModel.explainAsync(message.toAiExplainRequest(lookupContext)) { outcome ->
+                val childPopup = if (message.popupId == DictionarySearchRootPopupId) null else popupById(message.popupId) ?: return
+                val lookupContext = childPopup?.state?.ankiContext ?: searchViewModel.rootMiningContext()
+                aiViewModel.explainAsync(message.toAiExplainRequest(lookupContext, childPopup?.state?.selection)) { outcome ->
                     replyIframeMessage(message.popupId, messageId, outcome.popupReplyJson(context))
                 }
             }

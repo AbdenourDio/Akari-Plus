@@ -472,6 +472,8 @@ private fun JsonObject.toReaderSelectionData(): ReaderSelectionData? {
         ),
         normalizedOffset = int("normalizedOffset"),
         sentenceOffset = int("sentenceOffset"),
+        contextBefore = stringOrEmpty("contextBefore"),
+        contextAfter = stringOrEmpty("contextAfter"),
     )
 }
 

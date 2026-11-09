@@ -295,7 +295,9 @@ Validation guidance and failure injection methods are in
   ciphertext, and an undecryptable key (restored backup) asks for re-entry.
   AI settings are global, not profile-owned. Popups offer the `aiExplain` button
   only when settings are ready; hosts add the popup's `ankiContext` sentence and
-  title, and `popup.js` renders replies as plain text, never HTML.
+  title plus the selection's `contextBefore`/`contextAfter` (whole sentences from
+  `selection.js` `getSurroundingContext`, bounded again in `AiExplainRequest.normalized`),
+  and `popup.js` renders replies as plain text, never HTML.
 
 ## Reader web ownership
 

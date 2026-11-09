@@ -558,6 +558,60 @@ window.hoshiSelection = {
         return this.getSentenceContext(startNode, startOffset).sentence;
     },
 
+    // Text around the selected sentence (AI explanations): up to maxBefore/maxAfter characters,
+    // reaching into neighbouring paragraphs, cut to whole sentences, without furigana.
+    getSurroundingContext(startNode, sentence, maxBefore = 300, maxAfter = 200) {
+        const empty = { before: '', after: '' };
+        if (!sentence) return empty;
+        const startElement = startNode?.nodeType === Node.TEXT_NODE ? startNode.parentElement : startNode;
+        const block = this.findParagraph(startNode) || startElement?.closest?.('div');
+        if (!block || block === document.body) return empty;
+        const textOf = (el) => {
+            const walker = this.createWalker(el);
+            let text = '';
+            let node;
+            while ((node = walker.nextNode())) text += node.textContent;
+            return text;
+        };
+        const isTextBlock = (el) => el?.matches?.('p, li, div') && !el.querySelector('p, li, div');
+        const own = textOf(block);
+        const at = own.indexOf(sentence);
+        let before = at >= 0 ? own.slice(0, at) : '';
+        let after = at >= 0 ? own.slice(at + sentence.length) : '';
+        let sibling = block.previousElementSibling;
+        for (let steps = 0; sibling && before.length < maxBefore && steps < 12; steps++) {
+            if (isTextBlock(sibling)) before = textOf(sibling) + '\n' + before;
+            sibling = sibling.previousElementSibling;
+        }
+        sibling = block.nextElementSibling;
+        for (let steps = 0; sibling && after.length < maxAfter && steps < 12; steps++) {
+            if (isTextBlock(sibling)) after = after + '\n' + textOf(sibling);
+            sibling = sibling.nextElementSibling;
+        }
+        return {
+            before: this.trimToWholeSentences(before, maxBefore, true),
+            after: this.trimToWholeSentences(after, maxAfter, false),
+        };
+    },
+
+    trimToWholeSentences(text, max, keepEnd) {
+        let value = text.replace(/[ \t]*\n\s*/g, '\n').trim();
+        if (value.length <= max) return value;
+        const isDelimiter = (ch) => this.sentenceDelimiters.includes(ch);
+        if (keepEnd) {
+            value = value.slice(-max);
+            for (let i = 0; i < value.length - 1; i++) {
+                if (isDelimiter(value[i])) return value.slice(i + 1).trim();
+            }
+            return value.trim();
+        }
+        value = value.slice(0, max);
+        for (let i = value.length - 1; i > 0; i--) {
+            if (isDelimiter(value[i])) return value.slice(0, i + 1).trim();
+        }
+        return value.trim();
+    },
+
     selectText(x, y, maxLength, rectX = x, rectY = y) {
         this.lastTapWasText = false;
         const viewport = window.hoshiReader?.contentViewport?.();
@@ -647,6 +701,7 @@ window.hoshiSelection = {
         };
 
         const sentenceContext = this.getSentenceContext(hit.node, hit.offset);
+        const surrounding = this.getSurroundingContext(hit.node, sentenceContext.sentence);
         const normalizedOffset = window.hoshiReader
                 ? this.getNormalizedOffset(hit.node, hit.offset)
                 : null;
@@ -655,7 +710,9 @@ window.hoshiSelection = {
             sentence: sentenceContext.sentence,
             rect: this.getSelectionRect(rectX, rectY),
             normalizedOffset,
-            sentenceOffset: sentenceContext.sentenceOffset
+            sentenceOffset: sentenceContext.sentenceOffset,
+            contextBefore: surrounding.before,
+            contextAfter: surrounding.after
         });
 
         return text;
@@ -993,11 +1050,14 @@ window.hoshiSelection = {
         const hit = first;
         if (!hit) return null;
         const context = this.getSentenceContext(hit.node, hit.offset);
+        const surrounding = this.getSurroundingContext(hit.node, context.sentence);
         const rect = range.getBoundingClientRect();
         return {
             text: segments.map(({ node, start, end }) => node.textContent.slice(start, end)).join(''),
             sentence: context.sentence,
             sentenceOffset: context.sentenceOffset,
+            contextBefore: surrounding.before,
+            contextAfter: surrounding.after,
             normalizedOffset: this.getNormalizedOffset(hit.node, hit.offset),
             rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
         };

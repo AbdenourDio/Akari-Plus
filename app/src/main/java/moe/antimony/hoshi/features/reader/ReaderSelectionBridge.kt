@@ -39,6 +39,8 @@ internal object ReaderSelectionBridgePayload {
             ),
             normalizedOffset = payload.normalizedOffset,
             sentenceOffset = payload.sentenceOffset,
+            contextBefore = payload.contextBefore.orEmpty(),
+            contextAfter = payload.contextAfter.orEmpty(),
         )
     }
 
@@ -68,6 +70,8 @@ internal object ReaderSelectionBridgePayload {
         val rect: Rect,
         val normalizedOffset: Int? = null,
         val sentenceOffset: Int? = null,
+        val contextBefore: String? = null,
+        val contextAfter: String? = null,
     )
 
     @Serializable

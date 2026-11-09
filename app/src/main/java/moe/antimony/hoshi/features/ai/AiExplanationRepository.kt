@@ -49,16 +49,23 @@ internal fun AiExplainRequest.normalized(): AiExplainRequest {
     // Only real surrounding text counts as context: not the bare word (typed searches) and not text
     // that doesn't contain the word at all (e.g. an unrelated search query).
     val containsWord = (matched.isNotEmpty() && sentence.contains(matched)) || sentence.contains(expression)
+    val usableSentence = sentence.takeIf { it != expression && it != matched && containsWord }.orEmpty()
+    // Surrounding text only makes sense around a real sentence.
+    val hasSentence = usableSentence.isNotEmpty()
     return AiExplainRequest(
         expression = expression,
         reading = reading.trim().takeIf { it != expression }.orEmpty(),
         matched = matched.takeIf { it != expression }.orEmpty(),
-        sentence = sentence.takeIf { it != expression && it != matched && containsWord }.orEmpty(),
+        sentence = usableSentence,
         documentTitle = documentTitle?.trim()?.takeIf(String::isNotEmpty),
+        contextBefore = if (hasSentence) contextBefore.trim().takeLast(MaxContextBefore) else "",
+        contextAfter = if (hasSentence) contextAfter.trim().take(MaxContextAfter) else "",
     )
 }
 
 private const val MaxSentenceLength = 600
+private const val MaxContextBefore = 400
+private const val MaxContextAfter = 300
 
 internal object AiPrompts {
     /** Learners read Japanese script; romaji like "ppokute" is harder to map back to the text. */
@@ -77,6 +84,7 @@ internal object AiPrompts {
             Meaning: the sense used here, in one short sentence.
             Notes: why it means that here — mention conjugation, grammar, particles, set phrases or nuance only if they matter. One or two sentences.
             Translation: a natural $lang translation of the whole sentence.
+            Text before or after the sentence, when given, is only there to work out who is speaking, what things refer to and the nuance; explain the word as used in the Sentence and translate only the Sentence.
             $JapaneseScriptRule
             Keep the whole answer under 90 words. $NoMetaRule
             """.trimIndent()
@@ -96,7 +104,9 @@ internal object AiPrompts {
             if (request.matched.isNotEmpty()) appendLine("Word as it appears: ${request.matched}")
             appendLine("Dictionary form: ${request.expression}")
             if (request.reading.isNotEmpty()) appendLine("Reading: ${request.reading}")
+            if (request.contextBefore.isNotEmpty()) appendLine("Text before: ${request.contextBefore}")
             if (hasContext) appendLine("Sentence: ${request.sentence}")
+            if (request.contextAfter.isNotEmpty()) appendLine("Text after: ${request.contextAfter}")
             request.documentTitle?.let { appendLine("Source: $it") }
         }.trim()
         return GeminiPrompt(systemInstruction = system, userText = user)

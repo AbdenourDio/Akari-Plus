@@ -426,7 +426,7 @@ private fun ProcessTextLookupOverlay(
                 is ReaderLookupPopupBridgeMessage.AiExplain -> {
                     val popup = popupById(message.popupId) ?: return
                     val messageId = message.messageId ?: return
-                    aiViewModel.explainAsync(message.toAiExplainRequest(popup.state.ankiContext)) { outcome ->
+                    aiViewModel.explainAsync(message.toAiExplainRequest(popup.state.ankiContext, popup.state.selection)) { outcome ->
                         replyIframeMessage(message.popupId, messageId, outcome.popupReplyJson(context))
                     }
                 }

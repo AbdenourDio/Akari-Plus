@@ -127,6 +127,37 @@ class AiExplanationRepositoryTest {
     }
 
     @Test
+    fun surroundingTextIsSentAroundTheSentenceAndBounded() {
+        val request = AiExplainRequest(
+            expression = "ジャンプ",
+            matched = "ジャンプ",
+            sentence = "ジャンプっぽくていいじゃないか。",
+            contextBefore = "x".repeat(1000) + "私はこういう展開が大好きなんだ。",
+            contextAfter = "そう言って彼は笑った。" + "y".repeat(1000),
+        ).normalized()
+        assertEquals(400, request.contextBefore.length)
+        assertTrue(request.contextBefore.endsWith("私はこういう展開が大好きなんだ。"))
+        assertEquals(300, request.contextAfter.length)
+        assertTrue(request.contextAfter.startsWith("そう言って彼は笑った。"))
+
+        val prompt = AiPrompts.explanation(request, "English")
+        val lines = prompt.userText.lines()
+        val before = lines.indexOfFirst { it.startsWith("Text before: ") }
+        val sentence = lines.indexOfFirst { it.startsWith("Sentence: ") }
+        val after = lines.indexOfFirst { it.startsWith("Text after: ") }
+        assertTrue(before in 0 until sentence && sentence < after)
+        assertTrue(prompt.systemInstruction.contains("translate only the Sentence"))
+    }
+
+    @Test
+    fun surroundingTextIsDroppedWithoutARealSentence() {
+        val request = AiExplainRequest(expression = "読む", sentence = "読む", contextBefore = "前。", contextAfter = "後。").normalized()
+        assertEquals("", request.contextBefore)
+        assertEquals("", request.contextAfter)
+        assertFalse(AiPrompts.explanation(request, "English").userText.contains("Text before"))
+    }
+
+    @Test
     fun promptsAskForJapaneseScriptInsteadOfRomaji() {
         listOf(
             AiPrompts.explanation(AiExplainRequest("読む", sentence = "本を読む人。"), "English"),
