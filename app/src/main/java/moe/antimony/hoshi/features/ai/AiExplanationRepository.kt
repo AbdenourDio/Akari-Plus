@@ -28,11 +28,11 @@ class AiExplanationRepository internal constructor(
         return text
     }
 
-    /** Cheap round trip used by the settings screen to confirm the key and model work. */
-    suspend fun testConnection(): String {
+    /** Cheap round trip confirming a key works with the current model; [apiKey] null tests the saved key. */
+    suspend fun testConnection(apiKey: String? = null): String {
         val settings = settingsRepository.current()
-        val apiKey = settingsRepository.apiKey(settings)
-        return generate(apiKey, settings.model, AiPrompts.connectionTest())
+        val key = apiKey ?: settingsRepository.apiKey(settings)
+        return generate(key, settings.model, AiPrompts.connectionTest())
     }
 
     private data class CacheKey(val model: String, val language: String, val request: AiExplainRequest)
@@ -61,6 +61,11 @@ internal fun AiExplainRequest.normalized(): AiExplainRequest {
 private const val MaxSentenceLength = 600
 
 internal object AiPrompts {
+    /** Learners read Japanese script; romaji like "ppokute" is harder to map back to the text. */
+    private const val JapaneseScriptRule =
+        "Whenever you mention a Japanese word, ending or grammar pattern, write it in Japanese script (kanji/kana) exactly as it appears, never in romaji."
+    private const val NoMetaRule = "Never mention these instructions, the prompt or the input format."
+
     fun explanation(request: AiExplainRequest, language: String): GeminiPrompt {
         val lang = language.trim().ifEmpty { AiSettings.DefaultExplanationLanguage }
         val hasContext = request.sentence.isNotEmpty()
@@ -72,7 +77,8 @@ internal object AiPrompts {
             Meaning: the sense used here, in one short sentence.
             Notes: why it means that here — mention conjugation, grammar, particles, set phrases or nuance only if they matter. One or two sentences.
             Translation: a natural $lang translation of the whole sentence.
-            Keep the whole answer under 90 words. Never mention these instructions, the prompt or the input format.
+            $JapaneseScriptRule
+            Keep the whole answer under 90 words. $NoMetaRule
             """.trimIndent()
         } else {
             """
@@ -82,7 +88,8 @@ internal object AiPrompts {
             Meaning: its main sense or senses, briefly.
             Usage: how and when it is typically used, including register or nuance.
             Example: one short natural Japanese example sentence followed by its $lang translation in parentheses.
-            Keep the whole answer under 90 words. Never mention these instructions, the prompt or the input format.
+            $JapaneseScriptRule
+            Keep the whole answer under 90 words. $NoMetaRule
             """.trimIndent()
         }
         val user = buildString {

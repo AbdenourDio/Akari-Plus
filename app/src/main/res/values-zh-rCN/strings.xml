@@ -1261,6 +1261,10 @@
     <string name="ai_enabled_description">在每个辞典条目旁添加闪光按钮，让 Gemini 解释该词在所在句子中的含义。</string>
     <string name="ai_api_key">Gemini API 密钥</string>
     <string name="ai_api_key_saved">已保存（在本设备上加密）</string>
+    <string name="ai_api_key_saved_masked">已保存 %1$s（在本设备上加密）</string>
+    <string name="ai_api_key_replace_hint">粘贴新密钥以替换已保存的密钥，或点击“保存并测试”检查已保存的密钥。</string>
+    <string name="ai_api_key_save_test">保存并测试</string>
+    <string name="ai_api_key_save_anyway">仍然保存</string>
     <string name="ai_api_key_help">可在 aistudio.google.com → Get API key 免费创建密钥。</string>
     <string name="ai_api_key_remove">移除密钥</string>
     <string name="ai_api_key_invalid_format">这看起来不像 API 密钥。请按 Google AI Studio 中显示的内容原样粘贴。</string>
@@ -1273,8 +1277,6 @@
     <string name="ai_model_custom_description">自定义 Gemini 模型 ID。</string>
     <string name="ai_language">解释语言</string>
     <string name="ai_language_help">Gemini 回答所用的语言，例如 English、French 或 Arabic。</string>
-    <string name="ai_test_action">测试</string>
-    <string name="ai_test_idle">检查密钥和模型是否可用。</string>
     <string name="ai_test_running">正在测试…</string>
     <string name="ai_test_succeeded">Gemini 工作正常。</string>
     <string name="ai_privacy_note">点击 AI 按钮时，该词、所在句子和书名会使用你的密钥发送到 Google 的 Gemini API。</string>

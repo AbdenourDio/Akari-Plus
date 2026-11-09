@@ -1283,6 +1283,10 @@
     <string name="ai_enabled_description">Adds a sparkle button to each dictionary entry that asks Gemini what the word means in its sentence.</string>
     <string name="ai_api_key">Gemini API Key</string>
     <string name="ai_api_key_saved">Saved (encrypted on this device)</string>
+    <string name="ai_api_key_saved_masked">Saved %1$s (encrypted on this device)</string>
+    <string name="ai_api_key_replace_hint">Paste a new key to replace the saved one, or tap Save &amp; Test to check the saved key.</string>
+    <string name="ai_api_key_save_test">Save &amp; Test</string>
+    <string name="ai_api_key_save_anyway">Save Anyway</string>
     <string name="ai_api_key_help">Create a free key at aistudio.google.com → Get API key.</string>
     <string name="ai_api_key_remove">Remove Key</string>
     <string name="ai_api_key_invalid_format">That doesn\'t look like an API key. Paste the key exactly as shown in Google AI Studio.</string>
@@ -1295,8 +1299,6 @@
     <string name="ai_model_custom_description">Custom Gemini model ID.</string>
     <string name="ai_language">Explanation Language</string>
     <string name="ai_language_help">The language Gemini answers in, such as English, French or Arabic.</string>
-    <string name="ai_test_action">Test</string>
-    <string name="ai_test_idle">Check that the key and model work.</string>
     <string name="ai_test_running">Testing…</string>
     <string name="ai_test_succeeded">Gemini is working.</string>
     <string name="ai_privacy_note">When you tap the AI button, the word, its sentence and the book title are sent to Google\'s Gemini API using your key.</string>

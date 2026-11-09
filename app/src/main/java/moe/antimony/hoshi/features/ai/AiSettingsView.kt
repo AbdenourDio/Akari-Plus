@@ -21,6 +21,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +44,9 @@ import moe.antimony.hoshi.ui.theme.hoshiSurfaces
 
 private enum class AiTextDialog { ApiKey, Model, Language }
 
+/** "••••••••••••abcd": enough to recognize the saved key without revealing it. */
+internal fun maskedApiKey(suffix: String): String = "•".repeat(12) + suffix
+
 @Composable
 fun AiSettingsView(
     onClose: () -> Unit,
@@ -50,7 +54,9 @@ fun AiSettingsView(
 ) {
     val viewModel: AiSettingsViewModel = hiltViewModel()
     val state by viewModel.settings.collectAsStateWithLifecycle()
-    val testState by viewModel.testState.collectAsStateWithLifecycle()
+    val keySuffix by viewModel.savedKeySuffix.collectAsStateWithLifecycle()
+    val keyCheck by viewModel.keyCheck.collectAsStateWithLifecycle()
+    val modelCheck by viewModel.modelCheck.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<AiTextDialog?>(null) }
     var draft by remember { mutableStateOf("") }
@@ -63,6 +69,15 @@ fun AiSettingsView(
         )
     }
 
+    // A passing check means the key is saved: close the dialog.
+    LaunchedEffect(keyCheck) {
+        if (keyCheck == AiCheckState.Succeeded && dialog == AiTextDialog.ApiKey) {
+            dialog = null
+            draft = ""
+            viewModel.resetKeyCheck()
+        }
+    }
+
     SettingsDetailScaffold(
         state = state,
         onRetry = viewModel::retry,
@@ -70,28 +85,38 @@ fun AiSettingsView(
         onClose = onClose,
         modifier = modifier,
     ) { innerPadding, settings ->
-        dialog?.let { kind ->
-            AiTextEditDialog(
-                kind = kind,
+        when (dialog) {
+            AiTextDialog.ApiKey -> AiApiKeyDialog(
                 value = draft,
                 onValueChange = { draft = it },
-                hasSavedKey = settings.hasApiKey,
-                onDismiss = { dialog = null },
-                onSave = {
-                    when (kind) {
-                        AiTextDialog.ApiKey -> viewModel.saveApiKey(draft)
-                        AiTextDialog.Model -> viewModel.setModel(draft)
-                        AiTextDialog.Language -> viewModel.setExplanationLanguage(draft)
-                    }
-                    draft = ""
+                savedKeySuffix = if (settings.hasApiKey) keySuffix.orEmpty() else null,
+                check = keyCheck,
+                onDismiss = {
                     dialog = null
+                    draft = ""
+                    viewModel.resetKeyCheck()
                 },
-                onRemoveKey = {
+                onSaveAndTest = { viewModel.saveAndTestApiKey(draft) },
+                onSaveAnyway = { viewModel.saveApiKeyWithoutTest(draft) },
+                onRemove = {
                     viewModel.removeApiKey()
+                    viewModel.resetKeyCheck()
                     draft = ""
                     dialog = null
                 },
             )
+            AiTextDialog.Model, AiTextDialog.Language -> AiTextEditDialog(
+                isModel = dialog == AiTextDialog.Model,
+                value = draft,
+                onValueChange = { draft = it },
+                onDismiss = { dialog = null },
+                onSave = {
+                    if (dialog == AiTextDialog.Model) viewModel.setModel(draft) else viewModel.setExplanationLanguage(draft)
+                    draft = ""
+                    dialog = null
+                },
+            )
+            null -> Unit
         }
 
         LazyColumn(
@@ -118,9 +143,11 @@ fun AiSettingsView(
                         supportingContent = {
                             Column {
                                 Text(
-                                    stringResource(
-                                        if (settings.hasApiKey) R.string.ai_api_key_saved else R.string.none,
-                                    ),
+                                    when {
+                                        !settings.hasApiKey -> stringResource(R.string.none)
+                                        keySuffix != null -> stringResource(R.string.ai_api_key_saved_masked, maskedApiKey(keySuffix!!))
+                                        else -> stringResource(R.string.ai_api_key_saved)
+                                    },
                                 )
                                 Text(
                                     text = stringResource(R.string.ai_api_key_help),
@@ -138,6 +165,7 @@ fun AiSettingsView(
                     HorizontalDivider()
                     AiModelRow(
                         model = settings.model,
+                        check = modelCheck,
                         onSelectPreset = viewModel::setModel,
                         onCustom = { draft = settings.model; dialog = AiTextDialog.Model },
                     )
@@ -161,34 +189,6 @@ fun AiSettingsView(
                             }
                         },
                     )
-                    HorizontalDivider()
-                    ListItem(
-                        colors = ListItemDefaults.colors(containerColor = hoshiSurfaces.group),
-                        headlineContent = { Text(stringResource(R.string.tts_test_connection)) },
-                        supportingContent = {
-                            Text(
-                                when (val test = testState) {
-                                    AiConnectionTestState.Idle -> stringResource(R.string.ai_test_idle)
-                                    AiConnectionTestState.Running -> stringResource(R.string.ai_test_running)
-                                    AiConnectionTestState.Succeeded -> stringResource(R.string.ai_test_succeeded)
-                                    is AiConnectionTestState.Failed -> test.message.asString()
-                                },
-                                color = if (testState is AiConnectionTestState.Failed) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                        },
-                        trailingContent = {
-                            TextButton(
-                                onClick = viewModel::testConnection,
-                                enabled = settings.hasApiKey && testState != AiConnectionTestState.Running,
-                            ) {
-                                Text(stringResource(R.string.ai_test_action))
-                            }
-                        },
-                    )
                 }
             }
             item {
@@ -204,8 +204,24 @@ fun AiSettingsView(
 }
 
 @Composable
+private fun AiCheckStatusText(check: AiCheckState) {
+    val text = when (check) {
+        AiCheckState.Idle -> return
+        AiCheckState.Running -> stringResource(R.string.ai_test_running)
+        AiCheckState.Succeeded -> stringResource(R.string.ai_test_succeeded)
+        is AiCheckState.Failed -> check.message.asString()
+    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = if (check is AiCheckState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+    )
+}
+
+@Composable
 private fun AiModelRow(
     model: String,
+    check: AiCheckState,
     onSelectPreset: (String) -> Unit,
     onCustom: () -> Unit,
 ) {
@@ -222,6 +238,7 @@ private fun AiModelRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                AiCheckStatusText(check)
             }
         },
         trailingContent = {
@@ -257,64 +274,98 @@ private fun AiModelRow(
     )
 }
 
+/** Key entry that tests the key with Gemini before storing it. */
 @Composable
-private fun AiTextEditDialog(
-    kind: AiTextDialog,
+private fun AiApiKeyDialog(
     value: String,
     onValueChange: (String) -> Unit,
-    hasSavedKey: Boolean,
+    savedKeySuffix: String?,
+    check: AiCheckState,
     onDismiss: () -> Unit,
-    onSave: () -> Unit,
-    onRemoveKey: () -> Unit,
+    onSaveAndTest: () -> Unit,
+    onSaveAnyway: () -> Unit,
+    onRemove: () -> Unit,
 ) {
-    val title = stringResource(
-        when (kind) {
-            AiTextDialog.ApiKey -> R.string.ai_api_key
-            AiTextDialog.Model -> R.string.ai_model_custom_title
-            AiTextDialog.Language -> R.string.ai_language
+    val running = check == AiCheckState.Running
+    val fieldState = rememberSyncedTextFieldState(value = value, onValueChange = onValueChange)
+    AlertDialog(
+        onDismissRequest = { if (!running) onDismiss() },
+        title = { Text(stringResource(R.string.ai_api_key)) },
+        text = {
+            Column {
+                OutlinedSecureTextField(
+                    state = fieldState,
+                    // Without a label the placeholder is visible unfocused, so a saved key shows as dots
+                    // until a new one is pasted. The dialog title already names the field.
+                    label = if (savedKeySuffix == null) ({ Text(stringResource(R.string.ai_api_key)) }) else null,
+                    placeholder = savedKeySuffix?.let { suffix -> { Text(maskedApiKey(suffix)) } },
+                    textObfuscationMode = TextObfuscationMode.Hidden,
+                    enabled = !running,
+                    isError = check is AiCheckState.Failed,
+                    colors = hoshiOutlinedTextFieldColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Column(modifier = Modifier.padding(top = 8.dp)) {
+                    if (check == AiCheckState.Idle && savedKeySuffix != null) {
+                        Text(
+                            text = stringResource(R.string.ai_api_key_replace_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    AiCheckStatusText(check)
+                }
+            }
+        },
+        confirmButton = {
+            val failed = check as? AiCheckState.Failed
+            if (failed?.canSaveAnyway == true && value.isNotBlank()) {
+                TextButton(onClick = onSaveAnyway) { Text(stringResource(R.string.ai_api_key_save_anyway)) }
+            }
+            TextButton(
+                onClick = onSaveAndTest,
+                enabled = !running && (value.isNotBlank() || savedKeySuffix != null),
+            ) {
+                Text(stringResource(R.string.ai_api_key_save_test))
+            }
+        },
+        dismissButton = {
+            if (savedKeySuffix != null) {
+                TextButton(onClick = onRemove, enabled = !running) { Text(stringResource(R.string.ai_api_key_remove)) }
+            }
+            TextButton(onClick = onDismiss, enabled = !running) { Text(stringResource(R.string.action_cancel)) }
         },
     )
+}
+
+@Composable
+private fun AiTextEditDialog(
+    isModel: Boolean,
+    value: String,
+    onValueChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onSave: () -> Unit,
+) {
     val scrollState = rememberScrollState()
     val fieldState = rememberSyncedTextFieldState(value = value, onValueChange = onValueChange, scrollState = scrollState)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = { Text(stringResource(if (isModel) R.string.ai_model_custom_title else R.string.ai_language)) },
         text = {
-            if (kind == AiTextDialog.ApiKey) {
-                OutlinedSecureTextField(
-                    state = fieldState,
-                    label = { Text(stringResource(R.string.ai_api_key)) },
-                    textObfuscationMode = TextObfuscationMode.Hidden,
-                    colors = hoshiOutlinedTextFieldColors(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            } else {
-                OutlinedTextField(
-                    state = fieldState,
-                    label = {
-                        Text(
-                            stringResource(
-                                if (kind == AiTextDialog.Model) R.string.ai_model_custom_label else R.string.ai_language,
-                            ),
-                        )
-                    },
-                    placeholder = {
-                        Text(if (kind == AiTextDialog.Model) AiSettings.DefaultModel else AiSettings.DefaultExplanationLanguage)
-                    },
-                    lineLimits = hoshiSingleLineTextFieldLineLimits(),
-                    scrollState = scrollState,
-                    colors = hoshiOutlinedTextFieldColors(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            OutlinedTextField(
+                state = fieldState,
+                label = { Text(stringResource(if (isModel) R.string.ai_model_custom_label else R.string.ai_language)) },
+                placeholder = { Text(if (isModel) AiSettings.DefaultModel else AiSettings.DefaultExplanationLanguage) },
+                lineLimits = hoshiSingleLineTextFieldLineLimits(),
+                scrollState = scrollState,
+                colors = hoshiOutlinedTextFieldColors(),
+                modifier = Modifier.fillMaxWidth(),
+            )
         },
         confirmButton = {
             TextButton(onClick = onSave, enabled = value.isNotBlank()) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = {
-            if (kind == AiTextDialog.ApiKey && hasSavedKey) {
-                TextButton(onClick = onRemoveKey) { Text(stringResource(R.string.ai_api_key_remove)) }
-            }
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )

@@ -58,6 +58,13 @@ class AiSettingsRepository internal constructor(
 
     internal suspend fun current(): AiSettings = settings.first()
 
+    /** Last four characters of the saved key, so the UI can show "••••abcd" without exposing it. */
+    suspend fun savedKeySuffix(): String? {
+        val settings = current()
+        if (!settings.hasApiKey) return null
+        return runCatching { credentials.decrypt(settings.encryptedApiKey).takeLast(4) }.getOrNull()
+    }
+
     private fun Preferences.toAiSettings() = AiSettings(
         enabled = this[KEY_ENABLED] ?: true,
         model = this[KEY_MODEL]?.takeIf(String::isNotBlank) ?: AiSettings.DefaultModel,

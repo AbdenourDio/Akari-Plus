@@ -110,6 +110,34 @@ class AiExplanationRepositoryTest {
     }
 
     @Test
+    fun connectionTestCanCheckAnUnsavedKeyAndSuffixMasksTheSavedOne() = runBlocking {
+        val settings = settingsRepository()
+        val keys = mutableListOf<String>()
+        val repository = AiExplanationRepository(settings) { key, _, _ -> keys += key; "OK" }
+
+        repository.testConnection("AIzaDraftKey")
+        assertEquals(listOf("AIzaDraftKey"), keys)
+        assertEquals(null, settings.savedKeySuffix())
+
+        settings.saveApiKey("AIzaSavedKey1234")
+        repository.testConnection()
+        assertEquals("AIzaSavedKey1234", keys.last())
+        assertEquals("1234", settings.savedKeySuffix())
+        assertEquals("••••••••••••1234", maskedApiKey("1234"))
+    }
+
+    @Test
+    fun promptsAskForJapaneseScriptInsteadOfRomaji() {
+        listOf(
+            AiPrompts.explanation(AiExplainRequest("読む", sentence = "本を読む人。"), "English"),
+            AiPrompts.explanation(AiExplainRequest("読む"), "English"),
+        ).forEach { prompt ->
+            assertTrue(prompt.systemInstruction.contains("Japanese script"))
+            assertTrue(prompt.systemInstruction.contains("never in romaji"))
+        }
+    }
+
+    @Test
     fun missingKeyFailsBeforeAnyRequest() = runBlocking {
         var called = false
         val repository = AiExplanationRepository(settingsRepository()) { _, _, _ -> called = true; "" }
