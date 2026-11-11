@@ -80,7 +80,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "moe.antimony.hoshi"
+        // Own app identity for this fork (Google sign-in is registered against it); the Kotlin
+        // namespace stays moe.antimony.hoshi.
+        applicationId = "io.github.abdenourdio.reader"
         minSdk = 26
         targetSdk = 36
         versionCode = 10400
