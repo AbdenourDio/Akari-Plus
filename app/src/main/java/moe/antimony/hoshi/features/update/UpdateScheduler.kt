@@ -45,7 +45,7 @@ internal class UpdateScheduler @Inject constructor(
     }
 
     suspend fun syncNow() {
-        val enabled = updateSettingsRepository.settings.first().autoCheckUpdates
+        val enabled = AutomaticUpstreamUpdateChecks && updateSettingsRepository.settings.first().autoCheckUpdates
         if (enabled) {
             schedule()
             scheduleImmediateCheck()
@@ -96,6 +96,13 @@ internal class UpdateScheduler @Inject constructor(
     }
 }
 
+/**
+ * Hoshi+ fork: the daily check looks at the original Hoshi Reader releases, whose APKs install as a
+ * separate app (different application ID), so it stays off. Upstream releases are merged instead.
+ * The manual check on the About page is unaffected.
+ */
+internal const val AutomaticUpstreamUpdateChecks = false
+
 @HiltWorker
 internal class UpdateCheckWorker @AssistedInject constructor(
     @Assisted appContext: Context,
@@ -111,7 +118,8 @@ internal class UpdateCheckWorker @AssistedInject constructor(
             ErrorDiagnosticEvents.buffer.record(UiText.Resource(R.string.about_update_check_failed), error)
             throw error
         }
-        if (!enabled) return Result.success()
+        // Also covers checks enqueued by an earlier install before the fork turned them off.
+        if (!enabled || !AutomaticUpstreamUpdateChecks) return Result.success()
         return updateCheckWorkerResult(runAttemptCount) {
             updateCheckService.check(notifyAvailable = true)
         }

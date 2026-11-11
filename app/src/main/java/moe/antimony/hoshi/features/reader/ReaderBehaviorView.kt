@@ -121,6 +121,8 @@ fun ReaderBehaviorScreen(
                             onSettingsChange { current -> current.copy(openLastReadBookOnLaunch = it) }
                         },
                     )
+                    // Hoshi+ turns automatic upstream update checks off, so the switch is hidden.
+                    if (moe.antimony.hoshi.features.update.AutomaticUpstreamUpdateChecks) {
                     BehaviorDivider()
                     BehaviorSwitchRow(
                         label = stringResource(ReaderBehaviorRow.AutomaticallyCheckForUpdates.labelRes),
@@ -139,6 +141,7 @@ fun ReaderBehaviorScreen(
                             }
                         },
                     )
+                    }
                 }
             }
         }

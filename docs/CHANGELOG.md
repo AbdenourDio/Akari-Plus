@@ -9,6 +9,10 @@ Release notes before v1.3.0 are in [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md).
 
 - Tap the new AI button on a dictionary entry to have Google Gemini explain what the word means in its sentence, with your own Gemini API key, model and explanation language set in Settings → Advanced → AI Explanations.
 
+### Changed
+
+- The app is now Hoshi+ (`io.github.abdenourdio.reader`), installs alongside the original Hoshi Reader, and no longer checks the original project's releases automatically; upstream releases are merged into Hoshi+ instead.
+
 ## [v1.5.0] - 2026-11-10
 
 ### Added
