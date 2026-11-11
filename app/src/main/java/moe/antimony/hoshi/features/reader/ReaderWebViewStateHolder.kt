@@ -4,6 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import moe.antimony.hoshi.features.dictionary.LookupPopupItem
 import moe.antimony.hoshi.features.sasayaki.SasayakiSheetTab
 
@@ -50,6 +53,7 @@ internal class ReaderWebViewStateHolder(
 
     var lookupPopups by mutableStateOf<List<LookupPopupItem>>(emptyList())
         private set
+    private val miningPopupIds = mutableSetOf<String>()
 
     var readerPosition by mutableStateOf(ReaderPositionState(initialPosition))
         private set
@@ -194,6 +198,23 @@ internal class ReaderWebViewStateHolder(
         }
     }
 
+    fun startLookupMining(
+        readerScope: CoroutineScope,
+        popupId: String,
+        onResult: (Boolean) -> Unit,
+        mine: suspend () -> Boolean,
+    ) {
+        if (!readerScope.isActive || !miningPopupIds.add(popupId)) return
+        readerScope.launch {
+            try {
+                val added = mine()
+                if (lookupPopups.any { it.id == popupId }) onResult(added)
+            } finally {
+                miningPopupIds.remove(popupId)
+            }
+        }
+    }
+
     fun recordDisplayedProgress(progress: Double): ReaderChapterPosition {
         readerPosition = readerPosition.recordPageProgress(progress)
         return readerPosition.displayedPosition
@@ -302,6 +323,11 @@ internal class ReaderWebViewStateHolder(
 
     fun markWebViewRestored() {
         isWebViewRestoring = false
+    }
+
+    fun pageProgress(index: ReaderPageIndex?, currentPage: Int?): ReaderPageProgress? {
+        if (!effectiveSettings.usesPageCounts) return null
+        return index?.progress(readerPosition.displayedPosition, currentPage)
     }
 
     fun goToNextChapter(lastIndex: Int): ReaderChapterPosition? {

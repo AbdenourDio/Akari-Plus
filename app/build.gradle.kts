@@ -85,8 +85,8 @@ android {
         applicationId = "io.github.abdenourdio.reader"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10400
-        versionName = "1.4.0"
+        versionCode = 10500
+        versionName = "1.5.0"
         releaseVersionCode?.let { versionCode = it }
         releaseVersionName?.let { versionName = it }
         buildConfigField("String", "BUILD_COMMIT_SHA", "\"$buildCommitSha\"")
@@ -94,7 +94,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild {
             cmake {
-                targets += listOf("hoshidicts_jni")
+                targets += listOf("hoshidicts_jni", "hoshilocalaudio_jni")
             }
         }
     }

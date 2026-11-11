@@ -138,6 +138,7 @@
     <string name="bookshelf_importing_named_format">Importing %1$s...</string>
     <string name="bookshelf_importing_progress_format">Importing %1$d / %2$d...</string>
     <string name="bookshelf_legacy_migration_progress_format">Preparing older books %1$d / %2$d...</string>
+    <string name="book_storage_migration_failed">Unable to correct book storage accounting.</string>
     <string name="bookshelf_sync_failed">Sync failed.</string>
     <string name="bookshelf_remote_books_load_failed">Failed to fetch books from Google Drive.</string>
     <string name="bookshelf_remote_book_import_failed">Failed to import book from Google Drive.</string>
@@ -460,7 +461,7 @@
     <string name="reader_appearance_delete_font_title_format" comment="Imported-font delete confirmation, intentionally matching book and profile delete confirmation formats.">Delete \"%1$s\"?</string>
     <string name="action_enable">Enable</string>
     <string name="sync_ttu_sync">ッツ Sync</string>
-    <string name="sync_title">Syncing</string>
+    <string name="sync_title" comment="Sync settings page title">Syncing</string>
     <string name="sync_section_behaviour" comment="Sync settings group label, intentionally matching other settings group labels.">Behaviour</string>
     <string name="sync_section_data">Data</string>
     <string name="sync_direction">Direction</string>
@@ -547,12 +548,21 @@
     <string name="audio_playback_mix">Keep Volume</string>
     <string name="audio_local_audio">Local Audio</string>
     <string name="audio_import_android_db">Import android.db</string>
-    <string name="audio_import_android_db_hint">Copies the selected database in the background</string>
-    <string name="audio_import_failed">Import failed</string>
     <string name="audio_import_android_db_failed">Unable to import android.db.</string>
-    <string name="audio_android_db_size_format">android.db (%1$s)</string>
-    <string name="audio_local_audio_hint">1. Import copies android.db into Hoshi\'s private storage, so keep enough free space for one extra copy before importing.\n2. After import completes, you can safely delete the original external file to free space.</string>
+    <string name="audio_copy_database_option">Copy into app storage</string>
+    <string name="audio_local_audio_hint">Leave enough space for an extra copy. You can delete the original after the copy finishes.</string>
+    <string name="audio_link_database_option">Use original file</string>
+    <string name="audio_link_database_hint">Use the selected file directly without making another copy. Keep the original file in place; unlinking will not delete it.</string>
+    <string name="audio_linked_database_size">Linked file (%1$s)</string>
+    <string name="audio_private_database_size">App copy (%1$s)</string>
+    <string name="audio_unlink_database">Unlink</string>
+    <string name="audio_link_database_failed">Unable to link the local audio database.</string>
+    <string name="audio_unlink_database_failed">Unable to unlink the local audio database.</string>
+    <string name="audio_delete_database_failed">Unable to delete the local audio database copy.</string>
+    <string name="audio_retained_private_database">Previous app copy</string>
+    <string name="audio_retained_private_database_hint">Delete this copy to free app storage.</string>
     <string name="audio_copying_android_db">Copying android.db</string>
+    <string name="audio_validating_database">Checking linked database</string>
     <string name="audio_copied_size_format">%1$s of %2$s</string>
     <string name="audio_move_source_up">Move source up</string>
     <string name="audio_move_source_down">Move source down</string>
@@ -561,6 +571,7 @@
     <string name="audio_move_local_source_up">Move local audio source up</string>
     <string name="audio_move_local_source_down">Move local audio source down</string>
     <string name="audio_local_source_save_failed">Unable to save local audio source settings.</string>
+    <string name="audio_local_database_read_failed">Unable to read the local audio database.</string>
     <string name="audio_no_audio_found">No audio found</string>
     <string name="anki_fetch_decks_ankiconnect">Fetch decks and note types from AnkiConnect.</string>
     <string name="anki_fetch_decks_ankidroid">Fetch decks and note types from %1$s.</string>
@@ -883,7 +894,8 @@
     <string name="sasayaki_transcription_download_message">Transcription needs about %1$d MiB of additional files (speech model and processing components). Downloaded files can be reused offline. Your audio stays on this device.</string>
     <string name="sasayaki_transcription_download_action">Download and transcribe</string>
     <string name="sasayaki_transcription_saved_progress">Transcribed %1$s / %2$s</string>
-    <string name="sasayaki_transcription_remaining">About %1$d min left</string>
+    <string name="sasayaki_transcription_remaining" comment="Sasayaki transcription time estimate">About %1$d min left</string>
+    <string name="sasayaki_transcription_remaining_under_minute" comment="Sasayaki transcription time estimate">Less than 1 min left</string>
     <string name="sasayaki_transcription_aligning">Aligning with book…</string>
     <string name="sasayaki_transcription_pausing">Saving progress…</string>
     <string name="sasayaki_transcription_clear">Clear Transcription</string>
@@ -892,17 +904,17 @@
     <string name="sasayaki_transcription_error_audio">Couldn’t read this audio. Check that the file is complete, accessible, and in a supported format, then try again.</string>
     <string name="sasayaki_transcription_error_resources">Couldn’t download or verify transcription files. Check your connection and available storage, then try again.</string>
     <string name="sasayaki_transcription_download_details">File: %1$s\nDownload URL: %2$s\nReceived: %3$d/%4$d bytes\nAttempts: %5$d</string>
-    <string name="sasayaki_transcription_error_recognition">Japanese speech recognition couldn’t start or complete. Restart the app and try again; if it repeats, switch to Lightweight mode.</string>
+    <string name="sasayaki_transcription_error_recognition">Japanese speech recognition couldn’t start or complete. Restart the app and try again. If the problem persists, set Transcription performance to Low and retry.</string>
     <string name="sasayaki_transcription_error_match">Couldn’t match the transcription to this book. Check that the book opens correctly and matches this audio.</string>
     <string name="sasayaki_transcription_error_storage">Couldn’t save transcription progress. Check available storage and that the book is still available.</string>
     <string name="sasayaki_transcription_busy">Another book is being transcribed.</string>
-    <string name="sasayaki_transcription_speed">Transcription speed</string>
-    <string name="sasayaki_transcription_light">Lightweight</string>
+    <string name="sasayaki_transcription_performance">Transcription performance</string>
+    <string name="sasayaki_transcription_light">Low</string>
     <string name="sasayaki_transcription_balanced">Balanced</string>
-    <string name="sasayaki_transcription_fast">Fast</string>
-    <string name="sasayaki_transcription_light_description">Uses fewer resources, with slower transcription.</string>
-    <string name="sasayaki_transcription_balanced_description">Balances transcription speed and everyday use.</string>
-    <string name="sasayaki_transcription_fast_description">Faster transcription; may generate more heat.</string>
+    <string name="sasayaki_transcription_fast">High</string>
+    <string name="sasayaki_transcription_light_description">Uses fewer device resources and usually takes longer.</string>
+    <string name="sasayaki_transcription_balanced_description">The default preset balances transcription time and device load.</string>
+    <string name="sasayaki_transcription_fast_description">Uses more device resources. Transcription may finish sooner, and your device may get warmer.</string>
     <string name="statistics_sessions_heading">Sessions</string>
     <string name="sync_provider">Provider</string>
     <string name="sync_provider_ttu">ッツ/yatsu</string>
@@ -924,7 +936,9 @@
     <string name="sync_queue">Queue</string>
     <string name="sync_queue_empty">Empty</string>
     <string name="sync_queue_all_synced">All Books Synced</string>
-    <string name="sync_queue_checking">Checking book states. The transfer queue will appear when ready.</string>
+    <string name="sync_queue_checking_short">Checking</string>
+    <string name="sync_queue_checking">Checking for Changes</string>
+    <string name="sync_queue_syncing_books">Syncing Books</string>
     <string name="sync_queue_interrupted">Sync stopped before the transfer queue was ready.</string>
     <string name="sync_queue_not_checked">Book states have not been checked yet.</string>
     <string name="sync_queue_progress" translatable="false">%1$d / %2$d</string>
@@ -961,6 +975,7 @@
     <string name="tts_offline">Offline</string>
     <string name="tts_preview">Preview</string>
     <string name="tts_preview_voice">Preview voice</string>
+    <string name="tts_preview_named_voice" comment="TTS voice picker button; %1$s is the displayed voice name.">Preview %1$s</string>
     <string name="tts_retry" comment="Retry a failed text-to-speech engine request.">Retry</string>
     <string name="tts_replace" comment="Native text-selection action that opens the TTS replacement editor.">Replace</string>
     <string name="tts_regex_enabled">Regex</string>
@@ -1258,6 +1273,13 @@
     <string name="sync_transfer_stage" comment="Drive file transfer queue">%1$s · %2$s</string>
     <string name="sync_transfer_amount" comment="Drive file transfer queue">%1$s / %2$s</string>
     <string name="sync_transfer_percent" comment="Drive file transfer queue">%1$d%% · %2$s</string>
+    <string name="sync_transfer_amount_unknown" comment="Drive file transfer queue">%1$s transferred</string>
+    <string name="sync_transfer_remaining_under_minute" comment="Drive file transfer queue">Less than 1 min left</string>
+    <string name="sync_transfer_remaining_minutes" comment="Drive file transfer queue">About %1$d min left</string>
+    <string name="sync_transfer_interrupted" comment="Drive file transfer queue">Interrupted</string>
+    <string name="sync_queue_syncing_section" comment="Drive file transfer queue">Syncing</string>
+    <string name="sync_queue_waiting_section" comment="Drive file transfer queue">Waiting</string>
+    <string name="sync_queue_failed_section" comment="Drive file transfer queue">Failed</string>
     <string name="dictionary_history_title">Lookup history</string>
     <string name="dictionary_history_clear_confirm">Clear all lookup history?</string>
     <string name="dictionary_history_load_failed">Failed to load lookup history</string>
@@ -1315,4 +1337,10 @@
     <string name="ai_error_blocked">Gemini declined to answer this one.</string>
     <string name="ai_error_empty">Gemini returned an empty answer. Try again.</string>
     <string name="ai_error_service">The Gemini request failed.</string>
+    <string name="reader_count" comment="Reader progress count unit">Count</string>
+    <string name="reader_count_off" comment="Reader progress count unit">Off</string>
+    <string name="reader_count_characters" comment="Reader progress count unit">Characters</string>
+    <string name="reader_count_words" comment="Reader progress count unit">Words</string>
+    <string name="reader_count_pages" comment="Reader progress count unit">Pages</string>
+    <string name="reader_page_measurement_failed">Could not calculate reader pages</string>
 </resources>
