@@ -1,49 +1,61 @@
 package moe.antimony.hoshi.features.reader
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+import moe.antimony.hoshi.R
+import moe.antimony.hoshi.ui.ErrorDetailsText
 import moe.antimony.hoshi.ui.theme.hoshiContainerBorder
-import moe.antimony.hoshi.ui.theme.hoshiContainerOutline
 import moe.antimony.hoshi.ui.theme.hoshiSurfaces
+import moe.antimony.hoshi.features.settings.SettingsGroupSpacing
+import moe.antimony.hoshi.features.settings.SettingsPageMargin
+import moe.antimony.hoshi.features.settings.settingsSegment
 
-/** Shared chrome for the Reader's audio panels; playback state stays with each feature. */
 @Composable
-internal fun ReaderSheetTabs(labels: List<String>, selectedIndex: Int, onSelected: (Int) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.fillMaxWidth().selectableGroup()
-            .background(hoshiSurfaces.nested, RoundedCornerShape(12.dp))
-            .hoshiContainerOutline(RoundedCornerShape(12.dp)).padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+internal fun readerSliderColorsWithoutTicks() = SliderDefaults.colors(
+    activeTickColor = Color.Transparent,
+    inactiveTickColor = Color.Transparent,
+)
+
+@Composable
+internal fun ReaderSheetErrorMessage(message: String, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = colors.errorContainer,
+        contentColor = colors.onErrorContainer,
     ) {
-        labels.forEachIndexed { index, label ->
-            val selected = index == selectedIndex
-            Box(
-                Modifier.weight(1f)
-                    .background(if (selected) hoshiSurfaces.selected else Color.Transparent, RoundedCornerShape(10.dp))
-                    .then(if (selected) Modifier.hoshiContainerOutline(RoundedCornerShape(10.dp)) else Modifier)
-                    .selectable(selected = selected, role = Role.Tab, onClick = { onSelected(index) })
-                    .padding(vertical = 7.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label, style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (selected) hoshiSurfaces.onSelected else hoshiSurfaces.muted,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+        ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+            ErrorDetailsText(message, Modifier.padding(12.dp))
         }
     }
 }
@@ -54,58 +66,89 @@ internal fun ReaderSheetSliderRow(
     valueText: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
-    steps: Int,
+    steps: Int = 0,
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: (() -> Unit)? = null,
-    showTicks: Boolean = true,
-) {
-    val metrics = readerSheetDensityMetrics()
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = metrics.sasayakiSliderVerticalPaddingDp.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, modifier = Modifier.weight(1f))
-            Text(valueText, fontWeight = FontWeight.SemiBold)
-        }
-        Slider(value = value, onValueChange = onValueChange, valueRange = range, steps = steps,
-            onValueChangeFinished = onValueChangeFinished,
-            colors = if (showTicks) SliderDefaults.colors() else SliderDefaults.colors(
-                activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent))
-    }
-}
-
-@Composable
-internal fun ReaderSheetCard(verticalPadding: Dp = 14.dp, shape: Shape = RoundedCornerShape(8.dp), content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
-        shape = shape, color = hoshiSurfaces.group,
-        border = hoshiContainerBorder(), tonalElevation = 0.dp,
-    ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = verticalPadding), content = content)
-    }
-}
-
-@Composable
-internal fun ReaderSheetSwitchRow(
-    label: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+    showTicks: Boolean = false,
     supportingText: String? = null,
+    onDecrease: (() -> Unit)? = null,
+    onIncrease: (() -> Unit)? = null,
 ) {
-    val metrics = readerSheetDensityMetrics()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = metrics.sasayakiRowVerticalPaddingDp.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
+        modifier = Modifier.settingsSegment().padding(
+            horizontal = 16.dp,
+            vertical = readerSheetDensityMetrics().sliderVerticalPaddingDp.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (supportingText == null) Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        else Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
-            Text(supportingText, style = MaterialTheme.typography.bodySmall, color = hoshiSurfaces.muted)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Text(valueText, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (onDecrease != null) {
+                FilledTonalIconButton(onClick = onDecrease, enabled = value > range.start) {
+                    Icon(Icons.Rounded.Remove, stringResource(R.string.action_decrease))
+                }
+            }
+            ReaderSheetSlider(
+                modifier = Modifier.weight(1f).semantics { contentDescription = label },
+                value = value.coerceIn(range),
+                onValueChange = onValueChange,
+                valueRange = range,
+                steps = steps,
+                onValueChangeFinished = onValueChangeFinished,
+                colors = if (showTicks) SliderDefaults.colors() else readerSliderColorsWithoutTicks(),
+            )
+            if (onIncrease != null) {
+                FilledTonalIconButton(onClick = onIncrease, enabled = value < range.endInclusive) {
+                    Icon(Icons.Rounded.Add, stringResource(R.string.action_increase))
+                }
+            }
+        }
+        supportingText?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = hoshiSurfaces.muted) }
+    }
+}
+
+@Composable
+internal fun ReaderSheetIntegerSliderRow(
+    label: String,
+    value: Int,
+    range: IntRange,
+    suffix: String = "",
+    onChange: ((Int) -> Int) -> Unit,
+) {
+    var dragValue by remember { mutableStateOf<Int?>(null) }
+    val shown = dragValue ?: value
+    ReaderSheetSliderRow(
+        label = label,
+        valueText = "$shown$suffix",
+        value = shown.toFloat(),
+        range = range.first.toFloat()..range.last.toFloat(),
+        steps = range.last - range.first - 1,
+        onValueChange = { dragValue = it.roundToInt() },
+        onValueChangeFinished = {
+            dragValue?.let { selected -> if (selected != value) onChange { selected } }
+            dragValue = null
+        },
+        onDecrease = { onChange { (it - 1).coerceIn(range) } },
+        onIncrease = { onChange { (it + 1).coerceIn(range) } },
+    )
+}
+
+@Composable
+internal fun ReaderSheetCard(
+    verticalPadding: Dp = 14.dp,
+    shape: Shape = MaterialTheme.shapes.large,
+    horizontalPadding: Dp = 16.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsPageMargin, vertical = SettingsGroupSpacing / 2),
+        shape = shape,
+        color = hoshiSurfaces.group,
+        border = hoshiContainerBorder(),
+    ) {
+        Column(Modifier.padding(horizontal = horizontalPadding, vertical = verticalPadding), content = content)
     }
 }

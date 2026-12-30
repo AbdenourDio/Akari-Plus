@@ -1,42 +1,37 @@
 package moe.antimony.hoshi.features.reader
 
-import moe.antimony.hoshi.ui.theme.hoshiSurfaces
-import moe.antimony.hoshi.ui.theme.hoshiContainerBorder
-import moe.antimony.hoshi.ui.theme.hoshiContainerOutline
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.BorderColor
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,24 +40,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import java.time.ZoneId
@@ -72,28 +65,33 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.antimony.hoshi.R
-import moe.antimony.hoshi.ui.withErrorDetails
+import moe.antimony.hoshi.content.ContentLanguageProfile
 import moe.antimony.hoshi.epub.EpubBook
+import moe.antimony.hoshi.epub.EpubContentsEntry
 import moe.antimony.hoshi.epub.ReaderHighlight
-import moe.antimony.hoshi.ui.hoshiSingleLineTextFieldLineLimits
-import moe.antimony.hoshi.ui.hoshiTextFieldCursorBrush
+import moe.antimony.hoshi.features.settings.SettingsLazyRow
+import moe.antimony.hoshi.ui.HoshiLoadingIndicator
+import moe.antimony.hoshi.ui.HoshiSearchHeader
+import moe.antimony.hoshi.ui.HoshiSearchInput
+import moe.antimony.hoshi.ui.SearchHeaderTransition
 import moe.antimony.hoshi.ui.rememberInitiallyCenteredLazyListState
 import moe.antimony.hoshi.ui.rememberSyncedTextFieldState
+import moe.antimony.hoshi.ui.theme.LocalHoshiEInkMode
+import moe.antimony.hoshi.ui.theme.hoshiSurfaces
+import moe.antimony.hoshi.ui.withErrorDetails
 
-internal enum class ReaderGoToTab {
-    Chapters,
-    Highlights,
-    Gallery,
-    Search,
+internal enum class ReaderGoToTab(@get:StringRes val labelRes: Int) {
+    Chapters(R.string.reader_chapters),
+    Highlights(R.string.reader_highlights),
+    Gallery(R.string.reader_gallery),
 }
-
-internal val ReaderGoToTabRole = Role.Tab
 
 internal fun readerGoToDefaultTab(): ReaderGoToTab = ReaderGoToTab.Chapters
 
 @Composable
 internal fun ReaderGoToSheet(
     book: EpubBook,
+    contentLanguageProfile: ContentLanguageProfile,
     currentPosition: ReaderChapterPosition,
     progressDisplay: ReaderProgressDisplay,
     highlights: List<ReaderHighlight>,
@@ -109,82 +107,85 @@ internal fun ReaderGoToSheet(
     pageIndex: ReaderPageIndex? = null,
 ) {
     var showJumpDialog by remember { mutableStateOf(false) }
-    val coverBitmap = remember(book) { book.decodeCoverImageBitmap() }
-    val searchState = remember(book) { ReaderSearchSheetState() }
     val searchEngine = remember(book) { ReaderSearchEngine(book) }
-
-    LaunchedEffect(book, searchState.searchNonce) {
-        if (searchState.searchNonce == searchState.handledSearchNonce) {
-            return@LaunchedEffect
-        }
-        searchState.handledSearchNonce = searchState.searchNonce
-        val captured = searchState.submittedQuery
-        if (!readerSearchQueryHasMatchableText(captured)) {
-            searchState.clearSubmittedSearch()
-            return@LaunchedEffect
-        }
-        searchState.searching = true
-        searchState.failure = null
-        when (val searchResult = loadReaderSearchResults { withContext(Dispatchers.IO) { searchEngine.search(captured) } }) {
-            is ReaderSearchLoadResult.Success -> {
-                searchState.results = searchResult.value
-                searchState.searching = false
-            }
-            is ReaderSearchLoadResult.Failure -> {
-                searchState.results = emptyList()
-                searchState.searching = false
-                searchState.failure = searchResult.cause
-            }
-        }
-    }
+    var search by remember(book) { mutableStateOf<ReaderSearchSheetState?>(null) }
 
     ReaderBottomPanel(
-        sheetStyle = readerSheetStyle(),
         onDismiss = onDismiss,
+        allowHalfHeight = false,
     ) {
-        ReaderGoToBookHeader(
-            book = book,
-            coverBitmap = coverBitmap,
-            currentPosition = currentPosition,
-            progressDisplay = progressDisplay,
-            onJumpToCharacter = { showJumpDialog = true },
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
-        )
-        ReaderGoToTabs(
-            selectedTab = selectedTab,
-            onSelectedTabChange = onSelectedTabChange,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
-        )
-        when (selectedTab) {
-            ReaderGoToTab.Chapters -> ReaderGoToChaptersTab(
-                pageIndex = pageIndex,
-                book = book,
-                currentPosition = currentPosition,
-                progressDisplay = progressDisplay,
-                onJump = onChapterJump,
-                modifier = Modifier.weight(1f),
-            )
-            ReaderGoToTab.Highlights -> ReaderGoToHighlightsTab(
-                progressDisplay = progressDisplay,
-                pageIndex = pageIndex,
-                book = book,
-                highlights = highlights,
-                onJump = onHighlightJump,
-                onDelete = onHighlightDelete,
-                modifier = Modifier.weight(1f),
-            )
-            ReaderGoToTab.Search -> ReaderSearchTab(
-                pageIndex = pageIndex,
-                searchState = searchState,
+        HoshiSearchHeader(
+            search = search,
+            // Keep the sheet header's measurement independent of the changing keyboard inset.
+            modifier = Modifier.wrapContentHeight(Alignment.Top, unbounded = true),
+        ) { state, transition ->
+            if (state == null) {
+                ReaderGoToBookHeader(
+                    book = book,
+                    currentPosition = currentPosition,
+                    progressDisplay = progressDisplay,
+                    onJumpToCharacter = { showJumpDialog = true },
+                    searchButton = {
+                        transition.SearchButton(stringResource(R.string.reader_search_in_book)) {
+                            search = ReaderSearchSheetState()
+                        }
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            } else {
+                ReaderBookSearchInput(
+                    searchState = state,
+                    contentLanguageProfile = contentLanguageProfile,
+                    onClose = { search = null },
+                    transition = transition,
+                )
+            }
+        }
+
+        // Keep the pager and its scroll positions, but skip measuring hidden lists as the IME moves.
+        val pagerModifier = if (search == null) Modifier.weight(1f) else Modifier.layout { _, _ -> layout(0, 0) {} }
+        Column(pagerModifier) {
+            val tabs = ReaderGoToTab.entries
+            val pager = rememberReaderSheetPager(tabs, selectedTab, onSelectedTabChange)
+            ReaderSheetTabPager(
+                tabs = tabs, pager = pager, labelRes = { it.labelRes },
+                labelStyle = MaterialTheme.typography.labelLarge, selectedWeight = FontWeight.Bold,
+                unselectedColor = hoshiSurfaces.muted,
+            ) { tab ->
+                when (tab) {
+                    ReaderGoToTab.Chapters -> ReaderGoToChaptersTab(
+                        pageIndex = pageIndex,
+                        book = book,
+                        currentPosition = currentPosition,
+                        progressDisplay = progressDisplay,
+                        onJump = onChapterJump,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    ReaderGoToTab.Highlights -> ReaderGoToHighlightsTab(
+                        progressDisplay = progressDisplay,
+                        pageIndex = pageIndex,
+                        book = book,
+                        highlights = highlights,
+                        onJump = onHighlightJump,
+                        onDelete = onHighlightDelete,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    ReaderGoToTab.Gallery -> ReaderGalleryTab(
+                        book = book,
+                        onImageSelected = onGalleryImageSelected,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+        search?.let { state ->
+            ReaderBookSearchResults(
+                searchState = state,
+                searchEngine = searchEngine,
                 progressDisplay = progressDisplay,
                 totalCharacters = book.bookInfo.characterCount,
+                pageIndex = pageIndex,
                 onJump = onSearchResultJump,
-                modifier = Modifier.weight(1f),
-            )
-            ReaderGoToTab.Gallery -> ReaderGalleryTab(
-                book = book,
-                onImageSelected = onGalleryImageSelected,
-                modifier = Modifier.weight(1f),
             )
         }
     }
@@ -208,8 +209,7 @@ internal class ReaderSearchSheetState {
     var results by mutableStateOf(emptyList<ReaderSearchResult>())
     var searching by mutableStateOf(false)
     var failure by mutableStateOf<Throwable?>(null)
-    var searchNonce by mutableStateOf(0)
-    var handledSearchNonce by mutableStateOf(0)
+    var searchNonce by mutableIntStateOf(0)
 
     fun updateQuery(value: String) {
         query = value
@@ -224,10 +224,12 @@ internal class ReaderSearchSheetState {
             return
         }
         submittedQuery = query
+        searching = true
+        failure = null
         searchNonce += 1
     }
 
-    fun clearSubmittedSearch() {
+    private fun clearSubmittedSearch() {
         submittedQuery = ""
         results = emptyList()
         searching = false
@@ -236,193 +238,103 @@ internal class ReaderSearchSheetState {
 }
 
 @Composable
-private fun ReaderGoToTabs(
-    selectedTab: ReaderGoToTab,
-    onSelectedTabChange: (ReaderGoToTab) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .selectableGroup()
-            .background(hoshiSurfaces.nested, RoundedCornerShape(12.dp))
-            .hoshiContainerOutline(RoundedCornerShape(12.dp))
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        ReaderGoToTab.entries.forEach { tab ->
-            val selected = tab == selectedTab
-            val label = when (tab) {
-                ReaderGoToTab.Search -> stringResource(R.string.reader_search)
-                ReaderGoToTab.Chapters -> stringResource(R.string.reader_chapters)
-                ReaderGoToTab.Highlights -> stringResource(R.string.reader_highlights)
-                ReaderGoToTab.Gallery -> stringResource(R.string.reader_gallery)
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .background(
-                        color = if (selected) hoshiSurfaces.selected else Color.Transparent,
-                        shape = RoundedCornerShape(10.dp),
-                    )
-                    .then(if (selected) Modifier.hoshiContainerOutline(RoundedCornerShape(10.dp)) else Modifier)
-                    .selectable(
-                        selected = selected,
-                        role = ReaderGoToTabRole,
-                        onClick = { onSelectedTabChange(tab) },
-                    )
-                    .padding(vertical = 7.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (selected) hoshiSurfaces.onSelected else hoshiSurfaces.muted,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReaderSearchTab(
+private fun ReaderBookSearchInput(
     searchState: ReaderSearchSheetState,
-    progressDisplay: ReaderProgressDisplay,
-    totalCharacters: Int,
-    onJump: (ReaderSearchResult) -> Unit,
-    modifier: Modifier = Modifier,
-    pageIndex: ReaderPageIndex? = null,
+    contentLanguageProfile: ContentLanguageProfile,
+    onClose: () -> Unit,
+    transition: SearchHeaderTransition,
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val scrollState = rememberScrollState()
+    val field = rememberSyncedTextFieldState(searchState.query, searchState::updateQuery, scrollState)
 
-    LaunchedEffect(Unit) {
-        readerSearchTabActivationAction(
+    fun focusSearch() {
+        readerSearchActivationAction(
             requestFocus = { focusRequester.requestFocus() },
-            showKeyboard = { keyboardController?.show() },
+            showKeyboard = { keyboard?.show() },
         )
     }
+    fun submit() {
+        readerSearchImeAction(
+            onSearch = searchState::submitQuery,
+            clearFocus = { focusManager.clearFocus() },
+            hideKeyboard = { keyboard?.hide() },
+        )
+    }
+    fun close() {
+        focusManager.clearFocus()
+        keyboard?.hide()
+        onClose()
+    }
+    BackHandler(onBack = ::close)
+    LaunchedEffect(Unit) { focusSearch() }
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        ReaderCompactSearchField(
-            query = searchState.query,
-            onQueryChange = searchState::updateQuery,
-            onSearch = {
-                readerSearchImeAction(
-                    onSearch = searchState::submitQuery,
-                    clearFocus = { focusManager.clearFocus() },
-                    hideKeyboard = { keyboardController?.hide() },
-                )
+    HoshiSearchInput(
+        state = field,
+        contentLanguageProfile = contentLanguageProfile,
+        placeholder = stringResource(R.string.reader_search_in_book),
+        onSubmit = ::submit,
+        onClear = {
+            searchState.updateQuery("")
+            focusSearch()
+        },
+        onClose = ::close,
+        containerColor = hoshiSurfaces.group,
+        scrollState = scrollState,
+        transition = transition,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+            .focusRequester(focusRequester)
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyUp && event.key == Key.Enter) {
+                    submit()
+                    true
+                } else false
             },
-            focusRequester = focusRequester,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
-        )
-        ReaderSearchResultsContent(
-            pageIndex = pageIndex,
-            query = searchState.submittedQuery,
-            searching = searchState.searching,
-            failure = searchState.failure,
-            results = searchState.results,
-            progressDisplay = progressDisplay,
-            totalCharacters = totalCharacters,
-            onJump = onJump,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun ReaderCompactSearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onSearch: () -> Unit,
-    focusRequester: FocusRequester,
-    modifier: Modifier = Modifier,
-) {
-    val fieldScrollState = rememberScrollState()
-    val fieldState = rememberSyncedTextFieldState(
-        value = query,
-        onValueChange = onQueryChange,
-        scrollState = fieldScrollState,
     )
-
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 40.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = hoshiSurfaces.group,
-        border = hoshiContainerBorder(),
-        tonalElevation = 0.dp,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Search,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-            )
-            ReaderCompactSearchInput(
-                fieldState = fieldState,
-                query = query,
-                onSearch = onSearch,
-                fieldScrollState = fieldScrollState,
-                focusRequester = focusRequester,
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
 }
 
 @Composable
-private fun ReaderCompactSearchInput(
-    fieldState: TextFieldState,
-    query: String,
-    onSearch: () -> Unit,
-    fieldScrollState: ScrollState,
-    focusRequester: FocusRequester,
-    modifier: Modifier = Modifier,
+private fun ColumnScope.ReaderBookSearchResults(
+    searchState: ReaderSearchSheetState,
+    searchEngine: ReaderSearchEngine,
+    progressDisplay: ReaderProgressDisplay,
+    totalCharacters: Int,
+    pageIndex: ReaderPageIndex?,
+    onJump: (ReaderSearchResult) -> Unit,
 ) {
-    Box(modifier = modifier) {
-        if (query.isBlank()) {
-            Text(
-                text = stringResource(R.string.reader_search_in_book),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-            )
+    val query = searchState.submittedQuery
+    if (query.isEmpty()) return
+
+    LaunchedEffect(searchEngine, searchState.searchNonce, query) {
+        when (val searchResult = loadReaderSearchResults { withContext(Dispatchers.IO) { searchEngine.search(query) } }) {
+            is ReaderSearchLoadResult.Success -> {
+                searchState.results = searchResult.value
+                searchState.searching = false
+            }
+            is ReaderSearchLoadResult.Failure -> {
+                searchState.results = emptyList()
+                searchState.searching = false
+                searchState.failure = searchResult.cause
+            }
         }
-        BasicTextField(
-            state = fieldState,
-            lineLimits = hoshiSingleLineTextFieldLineLimits(),
-            scrollState = fieldScrollState,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, showKeyboardOnFocus = true),
-            onKeyboardAction = { onSearch() },
-            textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-            cursorBrush = hoshiTextFieldCursorBrush(MaterialTheme.colorScheme.onSurface),
-            modifier = Modifier
-                .fillMaxWidth()
-                .focusRequester(focusRequester)
-                .onPreviewKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyUp && event.key == Key.Enter) {
-                        onSearch()
-                        true
-                    } else {
-                        false
-                    }
-                },
-        )
     }
+
+    ReaderSearchResultsContent(
+        pageIndex = pageIndex,
+        searching = searchState.searching,
+        failure = searchState.failure,
+        results = searchState.results,
+        progressDisplay = progressDisplay,
+        totalCharacters = totalCharacters,
+        onJump = onJump,
+        modifier = Modifier.weight(1f),
+    )
 }
 
 @Composable
 private fun ReaderSearchResultsContent(
-    query: String,
     searching: Boolean,
     failure: Throwable?,
     results: List<ReaderSearchResult>,
@@ -434,50 +346,38 @@ private fun ReaderSearchResultsContent(
 ) {
     val resultsByChapter = remember(results) { results.groupBy { it.chapterIndex } }
     when {
-        !readerSearchQueryHasMatchableText(query) -> ReaderGoToEmptyState(
-            icon = Icons.Rounded.Search,
-            text = stringResource(R.string.reader_search_empty_prompt),
-            modifier = modifier,
-        )
         searching -> ReaderGoToLoadingState(modifier = modifier)
-        failure != null -> ReaderGoToEmptyState(
-            icon = Icons.Rounded.Search,
-            text = stringResource(R.string.reader_search_failed).withErrorDetails(failure),
-            modifier = modifier,
-        )
+        failure != null -> Box(
+            modifier = modifier.fillMaxSize().padding(16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            ReaderSheetErrorMessage(stringResource(R.string.reader_search_failed).withErrorDetails(failure))
+        }
         results.isEmpty() -> ReaderGoToEmptyState(
             icon = Icons.Rounded.Search,
             text = stringResource(R.string.reader_no_search_results),
             modifier = modifier,
         )
         else -> LazyColumn(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            modifier = modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = contentsArrangement(),
         ) {
             resultsByChapter.forEach { (_, chapterResults) ->
                 val label = chapterResults.first().chapterLabel
                 item {
-                    Text(
-                        text = label.ifBlank { stringResource(R.string.reader_untitled_chapter) },
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
-                    )
-                    Text(
-                        text = pluralStringResource(
+                    ReaderContentsSectionHeading(
+                        title = label.ifBlank { stringResource(R.string.reader_untitled_chapter) },
+                        detail = pluralStringResource(
                             R.plurals.reader_search_result_count,
                             chapterResults.size,
                             chapterResults.size,
                         ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(bottom = 4.dp),
                     )
                 }
-                items(chapterResults) { result ->
+                contentsItems(chapterResults) { _, result, shapes ->
                     ReaderSearchResultRow(
+                        shapes = shapes,
                         pageIndex = pageIndex,
                         result = result,
                         progressDisplay = progressDisplay,
@@ -485,7 +385,6 @@ private fun ReaderSearchResultsContent(
                         chapterLabel = label.ifBlank { stringResource(R.string.reader_untitled_chapter) },
                         onClick = { onJump(result) },
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
         }
@@ -494,6 +393,7 @@ private fun ReaderSearchResultsContent(
 
 @Composable
 private fun ReaderSearchResultRow(
+    shapes: ListItemShapes,
     result: ReaderSearchResult,
     progressDisplay: ReaderProgressDisplay,
     totalCharacters: Int,
@@ -501,29 +401,19 @@ private fun ReaderSearchResultRow(
     onClick: () -> Unit,
     pageIndex: ReaderPageIndex? = null,
 ) {
-    val positionText = progressDisplay.countWithPercentText(result.character, totalCharacters,
-        pageIndex?.pageAt(result.character, result.chapterIndex)?.toString())
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .semantics {
-                contentDescription = "$chapterLabel $positionText ${result.snippet}"
-            }
-            .padding(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+    val positionText = progressDisplay.countWithPercentText(
+        result.character,
+        totalCharacters,
+        pageIndex?.pageAt(result.character, result.chapterIndex)?.toString(),
+    )
+    SegmentedListItem(
+        onClick = onClick,
+        shapes = shapes,
+        colors = ListItemDefaults.segmentedColors(containerColor = hoshiSurfaces.group),
+        modifier = Modifier.semantics { contentDescription = "$chapterLabel $positionText ${result.snippet}" },
+        supportingContent = { Text(positionText, style = MaterialTheme.typography.labelMedium) },
     ) {
-        Text(
-            text = result.highlightedSnippet(),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 4,
-        )
-        Text(
-            text = positionText,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Text(result.highlightedSnippet(), style = MaterialTheme.typography.bodyLarge, maxLines = 4)
     }
 }
 
@@ -533,7 +423,13 @@ private fun ReaderSearchResult.highlightedSnippet() =
         val start = snippet.codePointIndex(snippetMatchStart)
         val end = snippet.codePointIndex(snippetMatchEnd)
         append(snippet.substring(0, start))
-        withStyle(SpanStyle(background = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))) {
+        withStyle(
+            SpanStyle(
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                background = MaterialTheme.colorScheme.tertiaryContainer,
+                fontWeight = FontWeight.Bold,
+            ),
+        ) {
             append(snippet.substring(start, end))
         }
         append(snippet.substring(end))
@@ -549,9 +445,10 @@ private fun ReaderGoToChaptersTab(
     pageIndex: ReaderPageIndex? = null,
 ) {
     val currentCharacter = book.characterCountAt(currentPosition.index, currentPosition.progress)
-    val rows = remember(book, currentCharacter) { book.chapterRows(currentCharacter) }
+    val rows = book.contentsEntries
+    val currentIndex = remember(book, currentCharacter) { readerCurrentChapterRowIndex(rows, currentCharacter) }
     val centeredListState = rememberInitiallyCenteredLazyListState(
-        targetIndex = readerCurrentChapterRowIndex(rows),
+        targetIndex = currentIndex,
         itemCount = rows.size,
     )
     LazyColumn(
@@ -559,25 +456,30 @@ private fun ReaderGoToChaptersTab(
         userScrollEnabled = centeredListState.contentVisible,
         modifier = modifier
             .fillMaxWidth()
-            .alpha(if (centeredListState.contentVisible) 1f else 0f)
-            .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            .alpha(if (centeredListState.contentVisible) 1f else 0f),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = contentsArrangement(),
     ) {
-        items(rows) { row ->
+        contentsItems(rows, highlightedIndex = currentIndex) { index, row, shapes ->
             ReaderChapterListRow(
-                pageIndex = pageIndex,
-                row = row,
-                progressDisplay = progressDisplay,
+                shapes = shapes,
+                title = row.label.ifBlank { stringResource(R.string.reader_untitled_chapter) },
+                positionText = row.characterStart?.let { count ->
+                    pageIndex?.pageAt(count, row.spineIndex, preferSpineStart = true)?.toString()
+                        ?: progressDisplay.countText(count)
+                },
+                depth = row.depth,
+                isCurrent = index == currentIndex,
                 onClick = {
                     onJump(ReaderChapterPosition(index = row.spineIndex, progress = 0.0), row.fragment)
                 },
             )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }
 
-internal fun readerCurrentChapterRowIndex(rows: List<ReaderChapterRow>): Int? =
-    rows.indexOfFirst(ReaderChapterRow::isCurrent).takeIf { it >= 0 }
+internal fun readerCurrentChapterRowIndex(rows: List<EpubContentsEntry>, currentCharacter: Int): Int? =
+    rows.indexOfLast { (it.characterStart ?: Int.MAX_VALUE) <= currentCharacter }.takeIf { it >= 0 }
 
 @Composable
 private fun ReaderGoToHighlightsTab(
@@ -598,65 +500,96 @@ private fun ReaderGoToHighlightsTab(
     }
     if (highlights.isEmpty()) {
         ReaderGoToEmptyState(
-            icon = Icons.Rounded.Edit,
+            icon = Icons.Rounded.BorderColor,
             text = stringResource(R.string.reader_no_highlights),
             modifier = modifier,
         )
     } else {
         LazyColumn(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            modifier = modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = contentsArrangement(),
         ) {
             sections.forEach { section ->
                 item {
-                    Text(
-                        text = section.label.ifBlank { stringResource(R.string.reader_untitled_chapter) },
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
+                    ReaderContentsSectionHeading(
+                        title = section.label.ifBlank { stringResource(R.string.reader_untitled_chapter) },
                     )
                 }
-                items(section.highlights) { highlight ->
+                contentsItems(section.highlights) { _, highlight, shapes ->
                     ReaderHighlightRow(
+                        shapes = shapes,
                         highlight = highlight,
                         createdAtText = highlight.createdAtDisplayText(formatter),
                         positionText = pageIndex?.pageAt(highlight.character)?.toString() ?: progressDisplay.countText(highlight.character),
                         onJump = { onJump(highlight) },
                         onDelete = { onDelete(highlight) },
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
         }
     }
 }
 
+// In E-ink mode the gap belongs inside each row's outline.
 @Composable
-private fun ReaderGoToEmptyState(
+private fun contentsArrangement(): Arrangement.Vertical =
+    if (LocalHoshiEInkMode.current) Arrangement.Top else Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
+
+private fun <T> LazyListScope.contentsItems(
+    rows: List<T>,
+    highlightedIndex: Int? = null,
+    content: @Composable (Int, T, ListItemShapes) -> Unit,
+) {
+    itemsIndexed(rows) { index, row ->
+        SettingsLazyRow(index, rows.size, highlightedIndex) { shapes -> content(index, row, shapes) }
+    }
+}
+
+@Composable
+private fun ReaderContentsSectionHeading(title: String, detail: String? = null) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp, end = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = title,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+        )
+        if (detail != null) {
+            Text(text = detail, style = MaterialTheme.typography.labelMedium, color = hoshiSurfaces.muted)
+        }
+    }
+}
+
+@Composable
+internal fun ReaderGoToEmptyState(
     icon: ImageVector,
     text: String,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = text,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 8.dp),
-        )
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Icon(imageVector = icon, contentDescription = null, modifier = Modifier.padding(12.dp))
+            }
+            Text(
+                text = text,
+                color = hoshiSurfaces.muted,
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
     }
 }
 
@@ -670,7 +603,7 @@ private fun ReaderGoToLoadingState(modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            HoshiLoadingIndicator(modifier = Modifier.size(20.dp))
             Text(
                 text = stringResource(R.string.reader_searching),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -693,7 +626,7 @@ internal fun readerSearchImeAction(
     hideKeyboard()
 }
 
-internal fun readerSearchTabActivationAction(
+internal fun readerSearchActivationAction(
     requestFocus: () -> Unit,
     showKeyboard: () -> Unit,
 ) {

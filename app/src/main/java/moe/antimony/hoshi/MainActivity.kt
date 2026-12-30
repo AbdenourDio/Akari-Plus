@@ -1,6 +1,7 @@
 package moe.antimony.hoshi
 
 import moe.antimony.hoshi.features.display.DisplayAccentSource
+import moe.antimony.hoshi.features.reader.LocalReaderHardwareKeyHandler
 import moe.antimony.hoshi.features.reader.ReaderSettingsHostError
 import moe.antimony.hoshi.features.reader.ReaderSettingsHostViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,7 +43,7 @@ class MainActivity : AppCompatActivity() {
     private var pendingSasayakiReaderBookId by mutableStateOf<String?>(null)
     private var pendingDictionaryLookupRequest by mutableStateOf<PendingDictionaryLookupRequest?>(null)
     private var dictionaryLookupRequestId = 0L
-    private var readerKeyEventHandler: ((KeyEvent) -> Boolean)? = null
+    private var hardwareKeyEventHandler: ((KeyEvent) -> Boolean)? = null
 
     @Inject lateinit var systemThemeObserver: SystemThemeObserver
 
@@ -57,7 +58,11 @@ class MainActivity : AppCompatActivity() {
             pendingSasayakiReaderBookId = savedInstanceState.getString("pendingSasayakiReaderBookId")
             dictionaryLookupRequestId = savedInstanceState.getLong("dictionaryLookupRequestId")
             pendingDictionaryLookupRequest = savedInstanceState.getString("pendingDictionaryLookupQuery")?.let {
-                PendingDictionaryLookupRequest(query = it, requestId = dictionaryLookupRequestId)
+                PendingDictionaryLookupRequest(
+                    query = it,
+                    requestId = dictionaryLookupRequestId,
+                    profileId = savedInstanceState.getString("pendingDictionaryLookupProfile"),
+                )
             }
         }
         enableEdgeToEdge()
@@ -77,7 +82,10 @@ class MainActivity : AppCompatActivity() {
             val nativeReady = nativeThemeReady(loadedReaderSettings?.displaySettings, systemDark)
             val darkTheme = loadedReaderSettings?.usesDarkInterface(systemDark) ?: systemDark
             val useDarkSystemBarIcons = loadedReaderSettings?.usesDarkSystemBarIcons(systemDark) ?: !systemDark
-            CompositionLocalProvider(LocalHoshiUiDependencies provides uiDependencies) {
+            CompositionLocalProvider(
+                LocalHoshiUiDependencies provides uiDependencies,
+                LocalReaderHardwareKeyHandler provides ::handleHardwareKey,
+            ) {
                 HoshiReaderTheme(
                     systemDarkTheme = systemDark,
                     darkTheme = darkTheme,
@@ -99,8 +107,8 @@ class MainActivity : AppCompatActivity() {
                         readerSettingsLoadState = settingsState.loadState,
                         onRetryReaderSettings = settingsViewModel::retry,
                         onReaderSettingsChange = settingsViewModel::update,
-                        onReaderKeyEventHandlerChange = { handler ->
-                            readerKeyEventHandler = handler
+                        onHardwareKeyEventHandlerChange = { handler ->
+                            hardwareKeyEventHandler = handler
                         }
                     )
                     DownloadedUpdatePrompt()
@@ -116,15 +124,19 @@ class MainActivity : AppCompatActivity() {
         outState.putString("pendingSasayakiReaderBookId", pendingSasayakiReaderBookId)
         outState.putLong("dictionaryLookupRequestId", dictionaryLookupRequestId)
         outState.putString("pendingDictionaryLookupQuery", pendingDictionaryLookupRequest?.query)
+        outState.putString("pendingDictionaryLookupProfile", pendingDictionaryLookupRequest?.profileId)
     }
 
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (readerKeyEventHandler?.invoke(event) == true) {
+        if (handleHardwareKey(event)) {
             return true
         }
         return super.dispatchKeyEvent(event)
     }
+
+    private fun handleHardwareKey(event: KeyEvent): Boolean =
+        hardwareKeyEventHandler?.invoke(event) == true
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

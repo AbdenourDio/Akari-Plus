@@ -32,6 +32,9 @@ and [android-ci.yml](../.github/workflows/android-ci.yml).
   declarations when checking their structure.
 - CI uses generated or tracked fixtures. Check availability before using optional
   local samples under ignored `testdata/`.
+- Local and CI lint treat warnings as errors. Dependency, build tool and target SDK
+  update notices remain informational so upstream releases cannot break unchanged
+  builds. Keep intentional exceptions local and explain the behavior they preserve.
 - If Kotlin/FIR lint reports a missing generated release Hilt source during a
   combined run, finish `./gradlew :app:assembleRelease` first, then run
   `./gradlew lint` separately. Hilt regeneration can invalidate lint's source snapshot.
@@ -54,6 +57,9 @@ and [android-ci.yml](../.github/workflows/android-ci.yml).
 - Reserve `connectedDebugAndroidTest`, `connectedAndroidTest`, `installDebugAndroidTest`
   and other reinstall or cleanup tasks for authorized disposable devices. Build
   APKs separately, install with `adb install -r`, and stop on an app ID or signature mismatch.
+- After testing app changes on a device with Hoshi Debug installed, rebuild the
+  standard debug APK from the final revision and update the existing installation.
+  Verify the installed build even when benchmarks ran in a separate package.
 - Review setup and teardown and run only the intended class or method. Use scratch
   stores, media and test credentials. Use DocumentsUI or an authorized `content://`
   URI for SAF imports, with copies of samples under Downloads if needed.
@@ -87,6 +93,10 @@ versions, results, artifacts and checks left unrun in the current task.
   destruction on Main, including after repository I/O. Detach before destroying.
 - A visual-state callback means the DOM is ready to draw. Check the expected
   chapter or image in a bounded screenshot loop to confirm compositor paint.
+- On some E-ink devices, system screenshots have only 16 levels per color
+  channel. Choose representable marker colors for exact comparisons. For
+  dialogs, compare the composed background and check the window's effective
+  dim amount. Activity and sheet themes can supply different defaults.
 - Use one input stream per gesture. End CDP touch injection with `touchEnd` or
   `touchCancel` before disconnecting or using native input. An active injection
   can suppress native input, and Touch Events can stay in the parent document
@@ -112,15 +122,26 @@ regression. Follow the [renderer restrictions](ARCHITECTURE.md#prohibited-narrat
 ## Performance baseline and diagnosis
 
 Capture a baseline before editing. Repeat the same fixture and device conditions,
-including thermal state, build type, cache warmth, book position, viewport, font,
-layout and playback state. Save raw samples with build SHA, WebView version and
-start/end markers. Keep traces and recordings outside Git. Collect comparison
-timings without intrusive tracing and use separate traces for attribution.
+including thermal state, build type, ART compilation mode, cache warmth, book
+position, viewport, font, layout and playback state. Save raw samples with the
+installed build SHA, WebView version and start/end markers. Keep traces and
+recordings outside Git. Collect comparison timings without intrusive tracing
+and use separate traces for attribution.
+For bookshelf scrolling, confirm the intended section and its first visible cards
+before resetting the frame counters. Check the last visible cards after sampling
+to catch gestures that cross into another section. Recording the gestures can add
+RenderThread buffer waits to the measured frames.
 
 For Reader opening, time tap → WebView target → restore → visible paint separately.
 Inspect source frame timestamps for variable-frame-rate recordings, since fixed-rate
 resampling can miss the first painted frame. A device recording measures software
 frames. A physical E-ink refresh requires separate evidence.
+
+For release Baseline Profiles, verify app method matches in
+`expandReleaseArtProfileWildcards` and their rewritten rules in `minifyReleaseWithR8`.
+Dependencies already contribute `assets/dexopt/baseline.prof` to the APK. To measure
+the app rules' contribution, install each R8 fixture with its own profile and confirm
+`speed-profile` for both the library-only control and the app-profile build before warmup.
 
 For CDP, use debug or enable **Diagnostics → WebView debugging** in release before
 reproducing. Use the intended package and PID.

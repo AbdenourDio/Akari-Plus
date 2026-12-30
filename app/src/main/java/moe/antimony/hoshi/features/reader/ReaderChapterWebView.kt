@@ -4,10 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color as AndroidColor
 import android.graphics.Rect
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
-import android.net.Uri
 import android.os.SystemClock
 import android.view.ActionMode
 import android.view.Gravity
@@ -24,6 +22,9 @@ import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import androidx.compose.ui.platform.LocalResources
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.net.toUri
 import moe.antimony.hoshi.ui.theme.HoshiWebView
 import android.webkit.WebViewClient
 import android.webkit.ValueCallback
@@ -50,8 +51,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.ScriptHandler
-import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -66,31 +65,32 @@ import moe.antimony.hoshi.content.ContentLanguageProfile
 import moe.antimony.hoshi.epub.EpubBook
 import moe.antimony.hoshi.epub.HighlightColor
 import moe.antimony.hoshi.features.dictionary.DictionarySettings
+import moe.antimony.hoshi.features.dictionary.openPopupExternalLink
 import moe.antimony.hoshi.features.sasayaki.SasayakiSettings
 import moe.antimony.hoshi.webview.applyHoshiWebViewSecurityDefaults
+import moe.antimony.hoshi.webview.clearTouchListener
 
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 @Composable
 internal fun ChapterWebView(
+    pageSheet: ReaderPageSheet,
     book: EpubBook,
     chapterPosition: ReaderChapterPosition,
     chapterFragment: String?,
     webViewViewportSize: IntSize,
     onReaderViewportSizeChanged: (IntSize) -> Unit,
+    modifier: Modifier = Modifier,
     onPageChanged: (Int) -> Unit = {},
     onWebViewReady: (WebView) -> Unit,
     onRendererTerminated: (WebView) -> Unit,
     isWebViewRestoring: Boolean,
     webViewRestoreEpoch: Int,
+    isRestoreCurrent: () -> Boolean,
     onRestoreStarted: () -> Unit,
     onBeforeDocumentLoad: () -> Unit = {},
     onRestoreCompleted: () -> Unit,
-    onNextChapter: () -> Boolean,
-    onPreviousChapter: () -> Boolean,
     onSaveBookmark: (progress: Double) -> Unit,
-    onDisplayProgress: (progress: Double) -> Unit,
-    onContinuousScrollDisplayProgress: (progress: Double, restoreEpoch: Int) -> Unit,
-    onContinuousScrollProgress: (progress: Double, restoreEpoch: Int) -> Unit,
+    onContinuousPosition: (ReaderChapterPosition, restoreEpoch: Int, settled: Boolean) -> Unit,
     onInternalLink: (ReaderInternalLinkTarget) -> Unit,
     scanNonJapaneseText: Boolean,
     selectionScanLength: Int,
@@ -100,7 +100,8 @@ internal fun ChapterWebView(
     chapterSasayakiCuesJson: String?,
     chapterCuesReady: Boolean = true,
     chapterCuesVersion: Any? = null,
-    onNavigatePage: (ReaderNavigationDirection) -> Boolean,
+    onNavigatePage: (ReaderNavigationDirection, ReaderPageTurnStart?) -> Boolean,
+    previewHighlights: (Int) -> String?,
     onPageCuesReady: (WebView) -> Unit,
     sasayakiTextColor: Long,
     sasayakiBackgroundColor: Long,
@@ -117,9 +118,10 @@ internal fun ChapterWebView(
     readerPopupResourceHandler: ReaderLookupPopupResourceHandler,
     readerPopupFrames: List<ReaderLookupPopupFramePayload>,
     fontManager: ReaderFontManager,
+    documentCache: ReaderBookDocumentCache? = null,
+    chromeBackdrop: () -> ReaderChromeBackdrop,
     systemDark: Boolean,
     onBeforeRestoreVisible: (WebView) -> ReaderRestoreBeforeVisibleAction? = { null },
-    modifier: Modifier = Modifier,
 ) {
     val currentOnPageChanged = rememberUpdatedState(onPageChanged)
     val currentPageReporting = rememberUpdatedState(readerSettings.usesPageCounts)
@@ -130,9 +132,7 @@ internal fun ChapterWebView(
     val currentOnRendererTerminated = rememberUpdatedState(onRendererTerminated)
     val currentOnTextSelected = rememberUpdatedState(onTextSelected)
     val currentOnSaveBookmark = rememberUpdatedState(onSaveBookmark)
-    val currentOnDisplayProgress = rememberUpdatedState(onDisplayProgress)
-    val currentOnContinuousScrollDisplayProgress = rememberUpdatedState(onContinuousScrollDisplayProgress)
-    val currentOnContinuousScrollProgress = rememberUpdatedState(onContinuousScrollProgress)
+    val currentOnContinuousPosition = rememberUpdatedState(onContinuousPosition)
     val currentOnClearLookupPopup = rememberUpdatedState(onClearLookupPopup)
     val currentOnReaderTapOutside = rememberUpdatedState(onReaderTapOutside)
     val currentOnReaderInput = rememberUpdatedState(onReaderInput)
@@ -142,20 +142,19 @@ internal fun ChapterWebView(
     val currentOnHighlightChanged = rememberUpdatedState(onHighlightChanged)
     val currentReaderPopupResourceHandler = rememberUpdatedState(readerPopupResourceHandler)
     val currentReaderPopupFrames = rememberUpdatedState(readerPopupFrames)
-    val currentOnNextChapter = rememberUpdatedState(onNextChapter)
-    val currentOnPreviousChapter = rememberUpdatedState(onPreviousChapter)
     val currentIsWebViewRestoring = rememberUpdatedState(isWebViewRestoring)
     val currentWebViewRestoreEpoch = rememberUpdatedState(webViewRestoreEpoch)
     val currentOnBeforeDocumentLoad = rememberUpdatedState(onBeforeDocumentLoad)
     val currentOnRestoreStarted = rememberUpdatedState(onRestoreStarted)
     val currentOnRestoreCompleted = rememberUpdatedState(onRestoreCompleted)
     val currentOnBeforeRestoreVisible = rememberUpdatedState(onBeforeRestoreVisible)
+    val currentChromeBackdrop = rememberUpdatedState(chromeBackdrop)
     val nativePopupSurfaces = hoshiSurfaces
     val nativePopupDark = LocalHoshiDarkTheme.current
     val nativePopupEInk = LocalHoshiEInkMode.current
     val context = LocalContext.current
     val readerWebAssets = remember(context) { ReaderWebAssets.load(context) }
-    val viewportDensity = context.resources.displayMetrics.density.coerceAtLeast(1f)
+    val viewportDensity = LocalResources.current.displayMetrics.density.coerceAtLeast(1f)
     val webViewViewportCssSize = remember(webViewViewportSize, viewportDensity) {
         IntSize(
             width = androidPixelsToCssPixels(webViewViewportSize.width.toFloat(), viewportDensity).roundToInt()
@@ -164,7 +163,6 @@ internal fun ChapterWebView(
                 .coerceAtLeast(1),
         )
     }
-    val continuousScrollProgressScheduler = remember { ReaderContinuousScrollProgressScheduler() }
     val chapter = book.chapters[chapterPosition.index]
     var readerWebView by remember { mutableStateOf<WebView?>(null) }
     val fontLibraryState by fontManager.libraryState.collectAsState()
@@ -181,7 +179,8 @@ internal fun ChapterWebView(
         )
     }
     val fontFaceUrl = fontRenderSpec.faces.firstOrNull()?.url
-    val baseUrl = remember(chapter) { "https://appassets.androidplatform.net/epub/${chapter.href}" }
+    val wholeBook = readerSettings.viewMode == ReaderViewMode.Continuous
+    val baseUrl = if (wholeBook) READER_BOOK_URL else "https://appassets.androidplatform.net/epub/${chapter.href}"
     val readerContentReloadKey = remember(readerSettings) {
         readerSettings.readerContentReloadKey()
     }
@@ -221,44 +220,45 @@ internal fun ChapterWebView(
         readerSetupReloadKey = readerSetupReloadKey,
         webViewViewportSize = webViewViewportSize,
     )
+    val bookLayoutKey = if (wholeBook) ContinuousBookLayout(
+        readerContentReloadKey, readerSetupReloadKey.copy(initialProgress = 0.0, initialFragment = null),
+        webViewViewportSize,
+    ) else null
     val restoreToken = readerWebViewRestoreToken(loadKey, webViewRestoreEpoch)
+    // Include in-place changes which don't replace the primary document.
+    val snapshotKey = remember(
+        book, chapterPosition.index, restoreToken, appearanceUpdateKey, readerSettings.blurImages, chapterHighlightsJson,
+    ) { Any() }
     val currentRestoreToken = rememberUpdatedState(restoreToken)
-    val readerSetupScript = remember(
-        chapter,
-        chapterPosition.progress,
-        chapterFragment,
-        readerContentReloadKey,
-        appearanceUpdateKey,
-        fontFaceUrl,
-        fontRenderSpec,
-        systemDark,
-        scanNonJapaneseText,
-        contentLanguageProfile,
-        webViewViewportCssSize,
-        sasayakiTextColor,
-        sasayakiBackgroundColor,
-        chapterSasayakiCuesJson,
-        chapterHighlightsJson,
-        restoreToken,
-        readerWebAssets,
-    ) {
-        readerSetupScript(
-            initialProgress = chapterPosition.progress,
-            initialFragment = chapterFragment,
-            settings = readerSettings,
-            fontFaceUrl = fontFaceUrl,
-            fontRenderSpec = fontRenderSpec,
-            systemDark = systemDark,
-            scanNonJapaneseText = scanNonJapaneseText,
-            contentLanguageProfile = contentLanguageProfile,
-            webViewViewportCssSize = webViewViewportCssSize,
-            sasayakiTextColor = sasayakiTextColor,
-            sasayakiBackgroundColor = sasayakiBackgroundColor,
-            sasayakiCuesJson = chapterSasayakiCuesJson,
-            highlightsJson = chapterHighlightsJson,
-            restoreToken = restoreToken,
-            assets = readerWebAssets,
-        )
+    val currentRestoreCheck = rememberUpdatedState<(String) -> Boolean> { token ->
+        token == restoreToken && isRestoreCurrent()
+    }
+    fun setupScript(preview: ReaderChapterPosition? = null, token: String = restoreToken) = readerSetupScript(
+        initialProgress = preview?.progress ?: chapterPosition.progress,
+        initialFragment = if (preview == null) chapterFragment else null,
+        settings = readerSettings,
+        fontFaceUrl = fontFaceUrl,
+        fontRenderSpec = fontRenderSpec,
+        systemDark = systemDark,
+        scanNonJapaneseText = scanNonJapaneseText,
+        contentLanguageProfile = contentLanguageProfile,
+        webViewViewportCssSize = webViewViewportCssSize,
+        sasayakiTextColor = sasayakiTextColor,
+        sasayakiBackgroundColor = sasayakiBackgroundColor,
+        sasayakiCuesJson = if (preview == null) chapterSasayakiCuesJson else null,
+        highlightsJson = if (preview == null) chapterHighlightsJson else previewHighlights(preview.index),
+        restoreToken = token,
+        assets = readerWebAssets,
+        initialChapterIndex = preview?.index ?: chapterPosition.index,
+        previewOnly = preview != null,
+    )
+    LaunchedEffect(readerWebView, readerAppearanceScript, isWebViewRestoring) {
+        if (!isWebViewRestoring) readerWebView?.evaluateJavascript(readerAppearanceScript, null)
+    }
+    LaunchedEffect(readerWebView, wholeBook, readerSettings.blurImages, isWebViewRestoring) {
+        if (wholeBook && !isWebViewRestoring) {
+            readerWebView?.evaluateJavascript("window.hoshiReaderMediaSemantics?.setImageBlur(${readerSettings.blurImages})", null)
+        }
     }
     LaunchedEffect(readerWebView, restoreToken, readerSettings.usesPageCounts, isWebViewRestoring) {
         readerWebView?.evaluateJavascript("window.hoshiReaderPageReporting = ${readerSettings.usesPageCounts}; window.hoshiReader?.notifyPageChanged?.();", null)
@@ -266,6 +266,7 @@ internal fun ChapterWebView(
     val currentOnRestoreAccepted = rememberUpdatedState<(WebView, String) -> ReaderRestoreCompletionAction?> { restoredWebView, reportedRestoreToken ->
         if (!restoredWebView.acceptsReaderUpdates()) return@rememberUpdatedState null
         if (restoredWebView != readerWebView || reportedRestoreToken != restoreToken) return@rememberUpdatedState null
+        (restoredWebView as HoshiReaderWebView).continuousDocumentKey = bookLayoutKey
         readerRestoreCompletionAfterVisibleAction(
             chapterFragment = chapterFragment,
             evaluateProgress = { callback ->
@@ -287,10 +288,15 @@ internal fun ChapterWebView(
             }
         }
     }
+    LaunchedEffect(readerWebView, wholeBook, restoreToken, isWebViewRestoring, chapterHighlightsJson) {
+        val webView = readerWebView ?: return@LaunchedEffect
+        if (wholeBook && !isWebViewRestoring && webView.tag == restoreToken) {
+            webView.evaluateJavascript("window.hoshiHighlights?.reconcileBookHighlights(${chapterHighlightsJson ?: "{}"})", null)
+        }
+    }
     val handleRendererTerminated: (WebView) -> Unit = { view ->
         val readerView = view as HoshiReaderWebView
         if (!readerView.isReleased) {
-            continuousScrollProgressScheduler.reset(view::removeCallbacks)
             if (readerWebView === view) readerWebView = null
             currentOnRendererTerminated.value(view)
             releaseReaderWebView(readerView)
@@ -301,7 +307,10 @@ internal fun ChapterWebView(
             .onSizeChanged(onReaderViewportSizeChanged)
             .background(Color(readerSettings.backgroundColor(systemDark))),
         factory = { context ->
-            HoshiReaderWebView(context).apply {
+            val host = ReaderPageTurnHost(context, pageSheet) { direction ->
+                currentOnNavigatePage.value(direction, null)
+            }
+            host.reader.apply {
                 this.onReaderInput = { currentOnReaderInput.value() }
                 applyHoshiWebViewSecurityDefaults()
                 installDocumentPreparation(readerWebAssets.readerDocumentPreparationJs)
@@ -322,7 +331,11 @@ internal fun ChapterWebView(
                     "HoshiTextSelection",
                 )
                 addJavascriptInterface(
-                    ReaderRestoreBridge(this) { restoredWebView, restoreToken ->
+                    ReaderRestoreBridge(
+                        this,
+                        { currentChromeBackdrop.value() },
+                        { token -> currentRestoreCheck.value(token) },
+                    ) { restoredWebView, restoreToken ->
                         currentOnRestoreAccepted.value(restoredWebView, restoreToken)
                     },
                     "HoshiReaderRestore",
@@ -334,26 +347,29 @@ internal fun ChapterWebView(
                     "HoshiReaderImage",
                 )
                 ReaderLookupPopupWebBridge.install(this, readerPopupBridgeHolder, isActive = { acceptsReaderUpdates })
-                webViewClient = EpubWebViewClient(
-                    book = book,
-                    fontManager = fontManager,
-                    onInternalLink = onInternalLink,
-                    popupResourceHandler = { currentReaderPopupResourceHandler.value },
-                    onRendererTerminated = handleRendererTerminated,
-                ) { view ->
-                    view.evaluateReaderSetupScript(
-                        source = readerSetupScript,
-                        restoreToken = restoreToken,
-                        sasayakiCuesJson = chapterSasayakiCuesJson,
-                        cuesVersion = chapterCuesVersion,
-                    )
-                }
                 readerWebView = this
                 onWebViewReady(this)
             }
+            host
         },
-        update = { webView ->
+        update = { host ->
+            val webView = host.reader
             if (!webView.acceptsReaderUpdates) return@AndroidView
+            host.bind(
+                readerSettings, readerSettings.backgroundColor(systemDark).toInt(),
+                chapterPosition.index, restoreToken, webViewRestoreEpoch, isWebViewRestoring, snapshotKey,
+            ) { direction ->
+                val target = when (direction) {
+                    ReaderNavigationDirection.Forward -> chapterPosition.nextOrNull(book.chapters.lastIndex)
+                    ReaderNavigationDirection.Backward -> chapterPosition.previousOrNull()
+                } ?: return@bind null
+                ReaderChapterPreview(
+                    host, target, "https://appassets.androidplatform.net/epub/${book.chapters[target.index].href}",
+                    readerWebAssets, ReaderWebResourceBridge(book, fontManager),
+                    setupScript = { token -> setupScript(target, token) },
+                    onRendererGone = host::onPreviewRendererGone,
+                )
+            }
             webView.ttsEnabled = ttsEnabled
             webView.updateNativePopupTheme(nativePopupDark, nativePopupEInk, nativePopupSurfaces.overlay.toArgb(), nativePopupSurfaces.outline.toArgb())
             fun selectAt(x: Float, y: Float, onBlankTap: () -> Unit) {
@@ -374,7 +390,9 @@ internal fun ChapterWebView(
                 }
             }
             fun shouldIgnoreReaderGestureEvent(event: MotionEvent): Boolean {
-                if (currentIsWebViewRestoring.value || webView.isNativeSelectionActive()) {
+                // A visible chapter cover owns input until the primary is ready.
+                // Its swipe listener can track the next drag without touching the DOM.
+                if ((currentIsWebViewRestoring.value && !host.coveringChapter) || webView.isNativeSelectionActive()) {
                     return true
                 }
                 val density = webView.resources.displayMetrics.density
@@ -388,91 +406,44 @@ internal fun ChapterWebView(
                 ReaderViewMode.Continuous -> {
                     webView.bindReaderTouchListener(readerSettings to selectionScanLength) {
                         ContinuousScrollTouchListener(
-                            settings = readerSettings,
                             shouldIgnoreReaderGesture = ::shouldIgnoreReaderGestureEvent,
                             onTap = { x, y -> selectAt(x, y) { currentOnReaderTapOutside.value() } },
                             onScrollGesture = { currentOnReaderInteraction.value() },
-                            onNextChapter = {
-                                currentOnReaderInteraction.value()
-                                currentOnClearLookupPopup.value()
-                                val changed = currentOnNextChapter.value()
-                                if (changed) webView.hideForReaderRestore()
-                                changed
-                            },
-                            onPreviousChapter = {
-                                currentOnReaderInteraction.value()
-                                currentOnClearLookupPopup.value()
-                                val changed = currentOnPreviousChapter.value()
-                                if (changed) webView.hideForReaderRestore()
-                                changed
-                            },
                         )
                     }
                     webView.setOnScrollChangeListener(null)
-                    webView.onContinuousScroll = {
-                        continuousScrollProgressScheduler.onScrollChanged(
-                            isRestoring = currentIsWebViewRestoring.value,
-                            restoreEpoch = currentWebViewRestoreEpoch.value,
-                            evaluateProgress = { callback ->
-                                webView.evaluateJavascript(ReaderPaginationScripts.progressInvocation(), callback)
-                            },
-                            onProgressChanged = { progress, restoreEpoch ->
-                                when (readerProgressPersistenceAction(ReaderProgressPersistenceEvent.ContinuousScrollChanged)) {
-                                    ReaderProgressPersistenceAction.DisplayOnly -> {
-                                        currentOnContinuousScrollDisplayProgress.value(progress, restoreEpoch)
-                                    }
-                                    ReaderProgressPersistenceAction.SaveBookmark -> {
-                                        currentOnContinuousScrollProgress.value(progress, restoreEpoch)
-                                    }
-                                }
-                            },
-                            onProgressIdle = { progress, restoreEpoch ->
-                                when (readerProgressPersistenceAction(ReaderProgressPersistenceEvent.ContinuousScrollIdle)) {
-                                    ReaderProgressPersistenceAction.DisplayOnly -> currentOnDisplayProgress.value(progress)
-                                    ReaderProgressPersistenceAction.SaveBookmark -> {
-                                        currentOnContinuousScrollProgress.value(progress, restoreEpoch)
-                                    }
-                                }
-                            },
-                            onClearLookupPopup = currentOnClearLookupPopup.value,
-                            postDelayed = webView::postDelayed,
-                            removeCallback = webView::removeCallbacks,
-                            cancelIdleSave = {
-                                readerPendingProgressSaveCallbacks.remove(webView)?.let(webView::removeCallbacks)
-                            },
-                            scheduleIdleSave = { callback, delayMillis ->
-                                lateinit var saveCallback: Runnable
-                                saveCallback = Runnable {
-                                    if (readerPendingProgressSaveCallbacks[webView] == saveCallback) {
-                                        readerPendingProgressSaveCallbacks.remove(webView)
-                                    }
-                                    callback.run()
-                                }
-                                readerPendingProgressSaveCallbacks[webView] = saveCallback
-                                webView.postDelayed(saveCallback, delayMillis)
-                            },
-                        )
+                    webView.onContinuousScroll = { position, settled ->
+                        if (!currentIsWebViewRestoring.value && position.index in book.chapters.indices) {
+                            if (currentReaderPopupFrames.value.isNotEmpty()) currentOnClearLookupPopup.value()
+                            val epoch = currentWebViewRestoreEpoch.value
+                            webView.pendingContinuousSave = if (settled) null else {
+                                { currentOnContinuousPosition.value(position, epoch, true) }
+                            }
+                            currentOnContinuousPosition.value(position, epoch, settled)
+                        }
                     }
                 }
                 ReaderViewMode.Paginated,
                 -> {
-                    continuousScrollProgressScheduler.reset(webView::removeCallbacks)
-                    readerPendingProgressSaveCallbacks.remove(webView)?.let(webView::removeCallbacks)
+                    webView.pendingContinuousSave = null
                     webView.setOnScrollChangeListener(null)
                     webView.onContinuousScroll = null
                     webView.bindReaderTouchListener(readerSettings to selectionScanLength) {
-                        object : SwipePageTouchListener(
-                            swipeDistance = readerSettings.pageSwipeThresholdPx.toFloat(),
+                        val ordinary = object : SwipePageTouchListener(
+                            configuration = ViewConfiguration.get(webView.context),
+                            swipesEnabled = !readerSettings.disablePageSwipes,
                         ) {
                             override fun shouldIgnoreReaderGesture(event: MotionEvent): Boolean =
                                 shouldIgnoreReaderGestureEvent(event)
 
                             override fun onTap(x: Float, y: Float) {
                                 selectAt(x, y) {
-                                    if (readerSettings.viewMode == ReaderViewMode.Paginated && readerSettings.paragraphMode && readerSettings.paragraphClickAdvance) {
+                                    if (readerSettings.paragraphMode && readerSettings.paragraphClickAdvance &&
+                                        currentReaderPopupFrames.value.isEmpty()
+                                    ) {
                                         currentOnReaderInteraction.value()
                                         currentOnClearLookupPopup.value()
-                                        currentOnNavigatePage.value(ReaderNavigationDirection.Forward)
+                                        currentOnNavigatePage.value(ReaderNavigationDirection.Forward, null)
                                     } else {
                                         currentOnReaderTapOutside.value()
                                     }
@@ -486,7 +457,7 @@ internal fun ChapterWebView(
                                     isVerticalWriting = readerSettings.verticalWriting,
                                     swipeDirection = ReaderSwipeDirection.Left,
                                 )
-                                currentOnNavigatePage.value(direction)
+                                currentOnNavigatePage.value(direction, null)
                             }
 
                             override fun onRightSwipe() {
@@ -496,31 +467,58 @@ internal fun ChapterWebView(
                                     isVerticalWriting = readerSettings.verticalWriting,
                                     swipeDirection = ReaderSwipeDirection.Right,
                                 )
-                                currentOnNavigatePage.value(direction)
+                                currentOnNavigatePage.value(direction, null)
                             }
                         }
+                        ReaderPageTurnTouchListener(
+                            host, readerSettings.verticalWriting, ordinary,
+                        ) { direction, drag -> currentOnNavigatePage.value(direction, drag) }
                     }
                 }
             }
-            webView.evaluateJavascript(readerAppearanceScript, null)
             if (!readerWebViewReadyToLoad(webViewViewportSize) || !chapterCuesReady) return@AndroidView
             if (webView.tag != restoreToken) {
                 if (!currentIsWebViewRestoring.value) {
                     currentOnRestoreStarted.value()
                     return@AndroidView
                 }
+                val previousLayout = webView.continuousDocumentKey
                 currentOnBeforeDocumentLoad.value()
                 webView.prepareForDocument(restoreToken)
+                // Ruby preparation changes text nodes for vertical writing. Changing direction needs a fresh DOM and indexes.
+                if (bookLayoutKey != null && previousLayout?.content?.verticalWriting == bookLayoutKey.content.verticalWriting) {
+                    val layout = if (previousLayout == bookLayoutKey) "" else {
+                        val css = readerDocumentCss(readerSettings, webViewViewportCssSize, fontFaceUrl, fontRenderSpec,
+                            systemDark, sasayakiTextColor, sasayakiBackgroundColor, contentLanguageProfile, readerWebAssets)
+                        """document.querySelectorAll('ruby.furigana-hidden').forEach(ruby => ruby.classList.remove('furigana-hidden'));
+                           document.getElementById('hoshi-reader-content-style').textContent = ${readerJavaScriptStringLiteral(css)};
+                           window.hoshiSelection.setupFurigana(${readerJavaScriptStringLiteral(readerSettings.furiganaMode.name)});
+                           window.scanNonJapaneseText = $scanNonJapaneseText;
+                           ${ReaderPaginationScripts.configureContinuousViewportInvocation(readerSettings)};
+                        """.trimIndent()
+                    }
+                    val fragment = chapterFragment?.let(::readerJavaScriptStringLiteral) ?: "null"
+                    val token = readerJavaScriptStringLiteral(restoreToken)
+                    webView.evaluateJavascript(
+                        "$layout ${webView.stageChromeBackdrop(currentChromeBackdrop.value())} " +
+                            "window.hoshiReader.jumpToChapter(${chapterPosition.index}, ${chapterPosition.progress}, $fragment, $token)",
+                        null,
+                    )
+                    return@AndroidView
+                }
+                webView.continuousDocumentKey = null
                 webView.hideForReaderRestore()
                 webView.webViewClient = EpubWebViewClient(
                     book = book,
-                    fontManager = fontManager,
+                    resources = ReaderWebResourceBridge(book, fontManager, documentCache),
                     onInternalLink = onInternalLink,
                     popupResourceHandler = { currentReaderPopupResourceHandler.value },
                     onRendererTerminated = handleRendererTerminated,
                 ) { view ->
+                    if (view.tag != restoreToken) return@EpubWebViewClient
+                    val initialBackdrop = webView.stageChromeBackdrop(currentChromeBackdrop.value())
                     view.evaluateReaderSetupScript(
-                        source = readerSetupScript,
+                        source = "$initialBackdrop\n${setupScript()}",
                         restoreToken = restoreToken,
                         sasayakiCuesJson = chapterSasayakiCuesJson,
                         cuesVersion = chapterCuesVersion,
@@ -529,8 +527,8 @@ internal fun ChapterWebView(
                 webView.loadUrl(baseUrl)
             }
         },
-        onRelease = { webView ->
-            continuousScrollProgressScheduler.reset(webView::removeCallbacks)
+        onRelease = { host ->
+            val webView = host.reader
             if (readerWebView == webView) {
                 readerWebView = null
             }
@@ -562,14 +560,20 @@ internal fun readerRestoreCompletionAfterVisibleAction(
 
     if (beforeVisible != null) {
         beforeVisible(show, ::completeAfterVisible)
-    } else if (show()) {
-        completeAfterVisible()
+    } else {
+        show(::completeAfterVisible)
     }
 }
 
-internal typealias ReaderRestoreShowAction = () -> Boolean
+internal typealias ReaderRestoreShowAction = (onShown: () -> Unit) -> Unit
 internal typealias ReaderRestoreCompletionAction = (ReaderRestoreShowAction) -> Unit
 internal typealias ReaderRestoreBeforeVisibleAction = (ReaderRestoreShowAction, () -> Unit) -> Unit
+
+internal data class ContinuousBookLayout(
+    val content: ReaderContentReloadKey,
+    val setup: ReaderWebViewSetupReloadKey,
+    val viewport: IntSize,
+)
 
 internal data class ReaderWebViewSetupReloadKey(
     val initialProgress: Double,
@@ -665,6 +669,7 @@ internal class HoshiReaderWebView(context: Context) : HoshiWebView(context) {
     /** Close is separate from release: Compose still owns detachment and destruction. */
     fun beginClose() {
         if (!acceptsReaderUpdates) return
+        pageTurnHost?.abort()
         isClosing = true
         animate().cancel()
         readerRestoreGenerations.remove(this)
@@ -676,12 +681,7 @@ internal class HoshiReaderWebView(context: Context) : HoshiWebView(context) {
 
     fun installDocumentPreparation(source: String) {
         if (!acceptsReaderUpdates || documentPreparationScript != null) return
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
-        documentPreparationScript = WebViewCompat.addDocumentStartJavaScript(
-            this,
-            source,
-            setOf("https://appassets.androidplatform.net"),
-        )
+        documentPreparationScript = installReaderPreparationScript(source)
     }
 
     override fun evaluateJavascript(script: String, resultCallback: ValueCallback<String?>?) {
@@ -689,6 +689,43 @@ internal class HoshiReaderWebView(context: Context) : HoshiWebView(context) {
         super.evaluateJavascript(script, resultCallback?.let { callback ->
             ValueCallback { result -> if (acceptsReaderUpdates) callback.onReceiveValue(result) }
         })
+    }
+
+    private var appliedChromeBackdrop: Pair<Any, ReaderChromeBackdrop>? = null
+    var chromeBackdropReady by mutableStateOf(false)
+        private set
+
+    fun hasStagedChromeBackdrop(backdrop: ReaderChromeBackdrop): Boolean =
+        appliedChromeBackdrop == (tag to backdrop)
+
+    fun stageChromeBackdrop(backdrop: ReaderChromeBackdrop): String {
+        appliedChromeBackdrop = tag?.let { it to backdrop }
+        if (!backdrop.visible) chromeBackdropReady = false
+        return ReaderPaginationScripts.chromeBackdropInvocation(backdrop)
+    }
+
+    fun markChromeBackdropReady() {
+        chromeBackdropReady = appliedChromeBackdrop?.second?.visible == true
+    }
+
+    fun syncChromeBackdrop(backdrop: ReaderChromeBackdrop, restoring: Boolean) {
+        val token = tag ?: return
+        if (restoring || !acceptsReaderUpdates || hasStagedChromeBackdrop(backdrop)) return
+        val update = stageChromeBackdrop(backdrop)
+        val request = appliedChromeBackdrop
+        evaluateJavascript(update) {
+            if (tag != token || appliedChromeBackdrop !== request) return@evaluateJavascript
+            postInvalidateOnAnimation()
+            if (backdrop.visible && !chromeBackdropReady) {
+                postVisualStateCallback(0L, object : VisualStateCallback() {
+                    override fun onComplete(requestId: Long) {
+                        if (acceptsReaderUpdates && tag == token && appliedChromeBackdrop === request) {
+                            markChromeBackdropReady()
+                        }
+                    }
+                })
+            }
+        }
     }
 
     var onHighlightChanged: (HighlightColor, String, ReaderHighlightResult) -> Unit = { _, _, _ -> }
@@ -715,9 +752,9 @@ internal class HoshiReaderWebView(context: Context) : HoshiWebView(context) {
         readerTouchListener = create()
         setOnTouchListener(readerTouchListener)
     }
-    fun isCurrentReaderTouchListener(listener: View.OnTouchListener): Boolean = readerTouchListener === listener
-
-    var onContinuousScroll: (() -> Unit)? = null
+    var onContinuousScroll: ((ReaderChapterPosition, Boolean) -> Unit)? = null
+    var pendingContinuousSave: (() -> Unit)? = null
+    var continuousDocumentKey: ContinuousBookLayout? = null
     private var documentHasSelection = false
     private val nativeSelectionActivity = MutableStateFlow(false)
     val nativeSelectionState: StateFlow<Boolean> get() = nativeSelectionActivity
@@ -778,7 +815,10 @@ internal class HoshiReaderWebView(context: Context) : HoshiWebView(context) {
 
     fun prepareForDocument(restoreToken: String) {
         if (!acceptsReaderUpdates) return
+        pendingContinuousSave = null
         tag = restoreToken
+        appliedChromeBackdrop = null
+        chromeBackdropReady = false
         clearNativeSelectionState()
     }
 
@@ -909,6 +949,8 @@ internal class HoshiReaderWebView(context: Context) : HoshiWebView(context) {
         return super.dispatchTouchEvent(event)
     }
 
+    // WebView handles clicks. This override only cancels pending selection recovery.
+    @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         cancelSelectionMenuRecoveryTouch()
         return super.onTouchEvent(event)
@@ -975,7 +1017,7 @@ internal class HoshiReaderWebView(context: Context) : HoshiWebView(context) {
             false,
         ).apply {
             isOutsideTouchable = true
-            setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
+            setBackgroundDrawable(AndroidColor.TRANSPARENT.toDrawable())
             elevation = 8f * density
             setOnDismissListener {
                 highlightColorPopup = null
@@ -1067,7 +1109,7 @@ internal class HoshiReaderWebView(context: Context) : HoshiWebView(context) {
 
     fun releaseForDestroy() {
         isReleased = true
-        documentPreparationScript?.remove()
+        documentPreparationScript?.removeReaderPreparationScript()
         documentPreparationScript = null
         removeJavascriptInterface("HoshiNativeSelection")
         removeJavascriptInterface("HoshiReaderScroll")
@@ -1146,19 +1188,23 @@ private class ReaderHighlightActionModeCallback(
     }
 }
 
-private class EpubWebViewClient(
+internal class EpubWebViewClient(
     private val book: EpubBook,
-    private val fontManager: ReaderFontManager,
+    private val resources: ReaderWebResourceBridge,
     private val onInternalLink: (ReaderInternalLinkTarget) -> Unit,
     private val popupResourceHandler: () -> ReaderLookupPopupResourceHandler?,
     private val onRendererTerminated: (WebView) -> Unit,
     private val onReaderPageFinished: (WebView) -> Unit,
 ) : WebViewClient() {
-    private val resourceBridge = ReaderWebResourceBridge(book, fontManager)
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
         if (!view.acceptsReaderUpdates()) return true
-        val target = book.resolveInternalReaderLink(request.url?.toString().orEmpty()) ?: return false
+        val uri = request.url ?: return false
+        if (isExternalReaderWebLink(uri.scheme, uri.host)) {
+            if (request.isForMainFrame && request.hasGesture()) view.context.openPopupExternalLink(uri.toString())
+            return true
+        }
+        val target = book.resolveInternalReaderLink(uri.toString()) ?: return false
         onInternalLink(target)
         return true
     }
@@ -1166,7 +1212,7 @@ private class EpubWebViewClient(
     override fun onPageFinished(view: WebView, url: String?) {
         if (!view.acceptsReaderUpdates()) return
         super.onPageFinished(view, url)
-        if (Uri.parse(url ?: return).host == "appassets.androidplatform.net") {
+        if ((url ?: return).toUri().host == "appassets.androidplatform.net") {
             onReaderPageFinished(view)
         }
     }
@@ -1174,12 +1220,42 @@ private class EpubWebViewClient(
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
         val uri = request.url ?: return null
         return popupResourceHandler()?.handle(uri)
-            ?: resourceBridge.resourceForUrl(uri.toString())?.toWebResourceResponse()
+            ?: resources.resourceForUrl(uri.toString())?.toWebResourceResponse()
     }
 
     override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
         onRendererTerminated(view)
         return true
+    }
+}
+
+private fun readerDocumentCss(
+    settings: ReaderSettings,
+    webViewViewportCssSize: IntSize,
+    fontFaceUrl: String?,
+    fontRenderSpec: ReaderFontRenderSpec?,
+    systemDark: Boolean,
+    sasayakiTextColor: Long,
+    sasayakiBackgroundColor: Long,
+    contentLanguageProfile: ContentLanguageProfile,
+    assets: ReaderWebAssets,
+): String {
+    val viewportLayout = readerViewportCssLayout(
+        settings = settings,
+        viewportCssWidth = webViewViewportCssSize.width,
+        viewportCssHeight = webViewViewportCssSize.height,
+    )
+    return ReaderContentStyles.css(
+        settings = settings,
+        fontFaceUrl = fontFaceUrl,
+        fontRenderSpec = fontRenderSpec,
+        systemDark = systemDark,
+        sasayakiTextColor = sasayakiTextColor,
+        sasayakiBackgroundColor = sasayakiBackgroundColor,
+        contentLanguageProfile = contentLanguageProfile,
+        readerCssTemplate = assets.readerCss,
+    ).let { css ->
+        "${viewportLayout.cssVariables()}\n$css"
     }
 }
 
@@ -1200,27 +1276,14 @@ internal fun readerSetupScript(
     restoreToken: String,
     assets: ReaderWebAssets,
     measurementOnly: Boolean = false,
+    initialChapterIndex: Int = 0,
+    previewOnly: Boolean = false,
 ): String {
     val eInkMode = readerJavaScriptStringLiteral(if (settings.eInkMode) "true" else "false")
     val contentLanguageTag = readerJavaScriptStringLiteral(contentLanguageProfile.htmlLang)
     val selectionLanguageId = readerJavaScriptStringLiteral(contentLanguageProfile.dictionaryLanguageId)
-    val viewportLayout = readerViewportCssLayout(
-        settings = settings,
-        viewportCssWidth = webViewViewportCssSize.width,
-        viewportCssHeight = webViewViewportCssSize.height,
-    )
-    val css = ReaderContentStyles.css(
-        settings = settings,
-        fontFaceUrl = fontFaceUrl,
-        fontRenderSpec = fontRenderSpec,
-        systemDark = systemDark,
-        sasayakiTextColor = sasayakiTextColor,
-        sasayakiBackgroundColor = sasayakiBackgroundColor,
-        contentLanguageProfile = contentLanguageProfile,
-        readerCssTemplate = assets.readerCss,
-    ).let { css ->
-        "${viewportLayout.cssVariables()}\n$css"
-    }.let(::readerJavaScriptStringLiteral)
+    val css = readerJavaScriptStringLiteral(readerDocumentCss(settings, webViewViewportCssSize, fontFaceUrl, fontRenderSpec,
+        systemDark, sasayakiTextColor, sasayakiBackgroundColor, contentLanguageProfile, assets))
     val selectionSupportScript = assets.selectionSupportJs(contentLanguageProfile)
     val selectionScript = assets.selectionJs
     val paginationScript = ReaderPaginationScripts.shellScriptWithRestoreToken(
@@ -1232,6 +1295,7 @@ internal fun readerSetupScript(
         restoreToken = restoreToken,
         assets = assets,
         measurementOnly = measurementOnly,
+        initialChapterIndex = initialChapterIndex,
     ).scriptTagBody()
     return """
         (async function() {
@@ -1239,12 +1303,13 @@ internal fun readerSetupScript(
           document.documentElement.lang = $contentLanguageTag;
           document.documentElement.dataset.hoshiContentLanguage = $contentLanguageTag;
           var style = document.createElement('style');
+          style.id = 'hoshi-reader-content-style';
           style.textContent = $css;
           document.head.appendChild(style);
           window.scanNonJapaneseText = $scanNonJapaneseText;
           $selectionSupportScript
           $selectionScript
-          if (!${measurementOnly}) {
+          if (!${measurementOnly || previewOnly}) {
             window.hoshiSelection.configure({
               bridge: 'android-reader',
               nativeSelectionToken: ${readerJavaScriptStringLiteral(restoreToken)},
@@ -1261,7 +1326,8 @@ internal fun readerSetupScript(
               document.head.appendChild(popupHostScript);
             }
           }
-          window.hoshiReaderPageReporting = ${settings.usesPageCounts && !measurementOnly};
+          window.hoshiReaderPageReporting = ${settings.usesPageCounts && !measurementOnly && !previewOnly};
+          window.hoshiPageTurnPreview = $previewOnly;
           window.hoshiSelection.setupFurigana(${readerJavaScriptStringLiteral(settings.furiganaMode.name)});
           $paginationScript
         })();
@@ -1376,13 +1442,37 @@ internal fun WebView.navigatePage(
     onLimit: () -> Boolean,
     onDisplayedProgress: (progress: Double) -> Unit,
     onSaveProgress: (progress: Double) -> Unit,
+    drag: ReaderPageTurnStart? = null,
+    clearOverlays: Boolean = false,
+    canCommit: () -> Boolean = { true },
     onTurnAccepted: () -> Unit = {},
     onTurnCompleted: () -> Unit = {},
+): Boolean {
+    fun commit(kind: ReaderTurnCommit): Boolean {
+        if (!canCommit()) return false
+        if (kind == ReaderTurnCommit.Chapter) return onLimit()
+        commitPage(direction, kind == ReaderTurnCommit.Preview, onLimit, onDisplayedProgress, onSaveProgress,
+            onTurnAccepted, onTurnCompleted)
+        return true
+    }
+    return pageTurnHost?.begin(direction, drag, clearOverlays, ::commit) ?: commit(ReaderTurnCommit.Direct)
+}
+
+private fun WebView.commitPage(
+    direction: ReaderNavigationDirection,
+    fromPreview: Boolean,
+    onLimit: () -> Boolean,
+    onDisplayedProgress: (Double) -> Unit,
+    onSaveProgress: (Double) -> Unit,
+    onTurnAccepted: () -> Unit,
+    onTurnCompleted: () -> Unit,
 ) {
     val documentToken = tag
+    val previewCommitted = if (fromPreview) pageTurnHost?.previewCommitCallback() else null
     val requestId = nextReaderPageTurnProgressRequestId()
     readerPageTurnProgressRequestIds[this] = requestId
-    evaluateJavascript(ReaderPaginationScripts.paginateInvocation(direction)) { result ->
+    val command = if (fromPreview) ReaderPaginationScripts.commitTurn(direction) else ReaderPaginationScripts.paginateInvocation(direction)
+    evaluateJavascript(command) { result ->
         if (tag != documentToken) return@evaluateJavascript
         val navigationResult = ReaderPaginationScripts.navigationResult(result)
         // A later blocked/limit request cannot undo an actual turn's audio pause.
@@ -1394,16 +1484,14 @@ internal fun WebView.navigatePage(
                 val progress = ReaderPaginationScripts.doubleResult(result) ?: return@evaluateJavascript
                 onTurnCompleted()
                 onDisplayedProgress(progress)
-                when (readerProgressPersistenceAction(ReaderProgressPersistenceEvent.PaginatedPageTurnCompleted)) {
-                    ReaderProgressPersistenceAction.DisplayOnly -> Unit
-                    ReaderProgressPersistenceAction.SaveBookmark -> onSaveProgress(progress)
-                }
+                onSaveProgress(progress)
             }
             ReaderNavigationResult.Blocked -> Unit
             ReaderNavigationResult.Limit -> {
-                onLimit()
+                if (!fromPreview) onLimit()
             }
         }
+        previewCommitted?.invoke(navigationResult == ReaderNavigationResult.Advanced)
     }
 }
 
@@ -1413,226 +1501,80 @@ private fun nextReaderPageTurnProgressRequestId(): Long {
 }
 
 internal fun WebView.flushPendingProgressSave() {
-    val progressCallback = readerPendingProgressSaveCallbacks.remove(this) ?: return
-    removeCallbacks(progressCallback)
-    progressCallback.run()
+    val view = this as? HoshiReaderWebView ?: return
+    val save = view.pendingContinuousSave
+    view.pendingContinuousSave = null
+    save?.invoke()
 }
 
 internal class ContinuousScrollTouchListener(
-    private val settings: ReaderSettings,
     private val shouldIgnoreReaderGesture: (MotionEvent) -> Boolean,
     private val onTap: (Float, Float) -> Unit,
     private val onScrollGesture: () -> Unit,
-    private val onNextChapter: () -> Boolean,
-    private val onPreviousChapter: () -> Boolean,
 ) : View.OnTouchListener {
     private var downX = 0f
     private var downY = 0f
     private var downTime = 0L
-    private var gestureGeneration = 0
-    private var currentGestureIgnored = false
+    private var currentGestureIgnored = true
+    private var gestureDocumentToken: Any? = null
     private val focusTracker = ReaderContinuousScrollFocusTracker()
 
+    // This observer always returns false so WebView retains the gesture.
+    @SuppressLint("ClickableViewAccessibility")
     override fun onTouch(view: View, event: MotionEvent): Boolean {
-        val webView = view as? WebView ?: return false
-        if (shouldIgnoreReaderGesture(event)) {
-            gestureGeneration++
+        val webView = view as? HoshiReaderWebView ?: return false
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            gestureDocumentToken = webView.tag
+            downX = event.x
+            downY = event.y
+            downTime = event.eventTime
+            currentGestureIgnored = shouldIgnoreReaderGesture(event)
+            focusTracker.onDown()
+            return false
+        }
+        if (currentGestureIgnored || event.actionMasked == MotionEvent.ACTION_CANCEL ||
+            event.actionMasked == MotionEvent.ACTION_POINTER_DOWN || webView.tag != gestureDocumentToken ||
+            shouldIgnoreReaderGesture(event)
+        ) {
             currentGestureIgnored = true
             return false
         }
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                gestureGeneration++
-                downX = event.x
-                downY = event.y
-                downTime = event.eventTime
-                currentGestureIgnored = false
-                focusTracker.onDown()
-            }
-            MotionEvent.ACTION_CANCEL -> {
-                gestureGeneration++
-                currentGestureIgnored = false
-                focusTracker.onCancel()
-            }
             MotionEvent.ACTION_MOVE -> {
-                if (focusTracker.onMove(event.x - downX, event.y - downY)) {
+                val panStarted = (0 until event.historySize).any { sample ->
+                    focusTracker.onMove(event.getHistoricalX(sample) - downX, event.getHistoricalY(sample) - downY)
+                } || focusTracker.onMove(event.x - downX, event.y - downY)
+                if (panStarted) {
                     onScrollGesture()
                 }
             }
             MotionEvent.ACTION_UP -> {
-                if (currentGestureIgnored) {
-                    currentGestureIgnored = false
-                    focusTracker.onCancel()
-                    return false
-                }
+                currentGestureIgnored = true
                 val dx = event.x - downX
                 val dy = event.y - downY
                 val elapsedMs = event.eventTime - downTime
                 if (
+                    !focusTracker.scrollGestureStarted &&
                     elapsedMs <= CONTINUOUS_READER_MAX_TAP_DURATION_MS &&
                     abs(dx) < CONTINUOUS_READER_TAP_SLOP &&
                     abs(dy) < CONTINUOUS_READER_TAP_SLOP
                 ) {
                     onTap(event.x, event.y)
-                    return false
                 }
-                handleBoundarySwipe(webView, dx, dy)
-                focusTracker.onCancel()
             }
         }
         return false
     }
-
-    private fun handleBoundarySwipe(webView: WebView, dx: Float, dy: Float) {
-        val threshold = settings.chapterSwipeDistance * webView.resources.displayMetrics.density
-        val direction = if (settings.verticalWriting) {
-            if (abs(dx) < threshold || abs(dx) < abs(dy)) return
-            if (dx > 0) ReaderNavigationDirection.Forward else ReaderNavigationDirection.Backward
-        } else {
-            if (abs(dy) < threshold || abs(dy) < abs(dx)) return
-            if (dy < 0) ReaderNavigationDirection.Forward else ReaderNavigationDirection.Backward
-        }
-        val generation = gestureGeneration
-        val documentToken = webView.tag
-        webView.evaluateJavascript("window.hoshiReader.isAtChapterBoundary('${direction.jsValue}')") { result ->
-            val readerView = webView as? HoshiReaderWebView ?: return@evaluateJavascript
-            if (!readerView.acceptsReaderUpdates || !readerView.isCurrentReaderTouchListener(this) ||
-                readerView.tag != documentToken || generation != gestureGeneration ||
-                readerView.isNativeSelectionActive()
-            ) return@evaluateJavascript
-            if (result == "true") {
-                if (direction == ReaderNavigationDirection.Forward) onNextChapter() else onPreviousChapter()
-            }
-        }
-    }
-
-}
-
-internal class ReaderContinuousScrollProgressScheduler(
-    private val nowMillis: () -> Long = SystemClock::uptimeMillis,
-    private val throttleMs: Long = CONTINUOUS_PROGRESS_THROTTLE_MS,
-    private val idleDelayMs: Long = CONTINUOUS_SCROLL_SAVE_IDLE_DELAY_MS,
-) {
-    private var generation = 0L
-    private var progressInFlight = false
-    private var lastProgressRequestAt: Long? = null
-    private var pendingRequest: ProgressRequest? = null
-    private var throttleCallback: Runnable? = null
-
-    fun onScrollChanged(
-        isRestoring: Boolean,
-        restoreEpoch: Int,
-        evaluateProgress: (((String?) -> Unit) -> Unit),
-        onProgressChanged: (Double, Int) -> Unit,
-        onProgressIdle: (Double, Int) -> Unit,
-        onClearLookupPopup: () -> Unit,
-        postDelayed: (Runnable, Long) -> Unit,
-        removeCallback: (Runnable) -> Unit,
-        cancelIdleSave: () -> Unit,
-        scheduleIdleSave: (Runnable, Long) -> Unit,
-    ) {
-        if (isRestoring) return
-        cancelIdleSave()
-        onClearLookupPopup()
-        val request = ProgressRequest(
-            restoreEpoch = restoreEpoch,
-            evaluateProgress = evaluateProgress,
-            onProgressChanged = onProgressChanged,
-            onProgressIdle = onProgressIdle,
-            removeCallback = removeCallback,
-            scheduleIdleSave = scheduleIdleSave,
-        )
-        pendingRequest = request
-        if (progressInFlight) return
-        val delayMillis = progressRequestDelayMillis()
-        if (delayMillis > 0) {
-            scheduleThrottledProgressRequest(delayMillis, postDelayed)
-            return
-        }
-        pendingRequest = null
-        startProgressRequest(request)
-    }
-
-    fun reset(removeCallback: (Runnable) -> Unit) {
-        generation += 1
-        progressInFlight = false
-        lastProgressRequestAt = null
-        pendingRequest = null
-        throttleCallback?.let(removeCallback)
-        throttleCallback = null
-    }
-
-    private fun progressRequestDelayMillis(): Long {
-        val lastRequestAt = lastProgressRequestAt ?: return 0L
-        return (throttleMs - (nowMillis() - lastRequestAt)).coerceAtLeast(0L)
-    }
-
-    private fun scheduleThrottledProgressRequest(
-        delayMillis: Long,
-        postDelayed: (Runnable, Long) -> Unit,
-    ) {
-        if (throttleCallback != null) return
-        val callback = Runnable {
-            throttleCallback = null
-            val request = pendingRequest ?: return@Runnable
-            pendingRequest = null
-            startProgressRequest(request)
-        }
-        throttleCallback = callback
-        postDelayed(callback, delayMillis)
-    }
-
-    private fun startProgressRequest(request: ProgressRequest) {
-        request.removeThrottleCallback()
-        progressInFlight = true
-        lastProgressRequestAt = nowMillis()
-        val requestGeneration = generation
-        request.evaluateProgress { progressResult ->
-            if (requestGeneration != generation) return@evaluateProgress
-            progressInFlight = false
-            val progress = ReaderPaginationScripts.doubleResult(progressResult)
-            if (progress != null) {
-                request.onProgressChanged(progress, request.restoreEpoch)
-            }
-            val nextRequest = pendingRequest
-            if (nextRequest != null) {
-                pendingRequest = null
-                startProgressRequest(nextRequest)
-            } else if (progress != null) {
-                request.scheduleIdleSave(
-                    Runnable { request.onProgressIdle(progress, request.restoreEpoch) },
-                    idleDelayMs,
-                )
-            }
-        }
-    }
-
-    private fun ProgressRequest.removeThrottleCallback() {
-        throttleCallback?.let(removeCallback)
-        throttleCallback = null
-    }
-
-    private class ProgressRequest(
-        val restoreEpoch: Int,
-        val evaluateProgress: (((String?) -> Unit) -> Unit),
-        val onProgressChanged: (Double, Int) -> Unit,
-        val onProgressIdle: (Double, Int) -> Unit,
-        val removeCallback: (Runnable) -> Unit,
-        val scheduleIdleSave: (Runnable, Long) -> Unit,
-    )
 }
 
 private const val CONTINUOUS_READER_TAP_SLOP = 12f
 private const val CONTINUOUS_READER_MAX_TAP_DURATION_MS = 500L
 
 internal class ReaderContinuousScrollFocusTracker {
-    private var scrollGestureStarted = false
+    var scrollGestureStarted = false
+        private set
 
     fun onDown() {
-        scrollGestureStarted = false
-    }
-
-    fun onCancel() {
         scrollGestureStarted = false
     }
 
@@ -1646,23 +1588,27 @@ internal class ReaderContinuousScrollFocusTracker {
 
 internal class ReaderContinuousScrollBridge(private val webView: HoshiReaderWebView) {
     @JavascriptInterface
-    fun postMessage(restoreToken: String) {
+    fun postProgress(restoreToken: String, chapterIndex: Int, progress: Double, settled: Boolean) {
         webView.post {
-            if (webView.acceptsReaderUpdates && webView.tag == restoreToken) webView.onContinuousScroll?.invoke()
+            if (webView.acceptsReaderUpdates && webView.tag == restoreToken && progress.isFinite()) {
+                webView.onContinuousScroll?.invoke(ReaderChapterPosition(chapterIndex, progress.coerceIn(0.0, 1.0)), settled)
+            }
         }
     }
 }
 
-private class ReaderRestoreBridge(
-    private val webView: WebView,
+internal class ReaderRestoreBridge(
+    private val webView: HoshiReaderWebView,
+    private val chromeBackdrop: () -> ReaderChromeBackdrop,
+    private val isRestoreCurrent: (String) -> Boolean,
     private val onRestoreAccepted: (WebView, String) -> ReaderRestoreCompletionAction?,
 ) {
     @JavascriptInterface
     fun postMessage(message: String) {
         webView.post {
-            if (!webView.acceptsReaderUpdates()) return@post
+            if (!webView.acceptsReaderUpdates || webView.tag != message || !isRestoreCurrent(message)) return@post
             val restoreCompletion = onRestoreAccepted(webView, message) ?: return@post
-            webView.showAfterReaderRestore(restoreCompletion)
+            webView.showAfterReaderRestore(chromeBackdrop, { isRestoreCurrent(message) }, restoreCompletion)
         }
     }
 }
@@ -1679,36 +1625,53 @@ private class ReaderImageTapBridge(
     }
 }
 
-private fun WebView.hideForReaderRestore() {
+internal fun WebView.hideForReaderRestore() {
     animate().cancel()
     readerRestoreGenerations[this] = (readerRestoreGenerations[this] ?: 0L) + 1L
     alpha = 0f
 }
 
-private fun WebView.showAfterReaderRestore(restoreCompletion: ReaderRestoreCompletionAction) {
-    if (!acceptsReaderUpdates()) return
+private fun HoshiReaderWebView.showAfterReaderRestore(
+    chromeBackdrop: () -> ReaderChromeBackdrop,
+    isRestoreCurrent: () -> Boolean,
+    restoreCompletion: ReaderRestoreCompletionAction,
+) {
     animate().cancel()
-    val generation = readerRestoreGenerations[this] ?: 0L
-    postVisualStateCallback(
-        generation,
-        object : WebView.VisualStateCallback() {
+    val generation = readerRestoreGenerations[this] ?: return
+    val token = tag
+    fun isCurrent() = acceptsReaderUpdates && tag == token &&
+        readerRestoreGenerations[this] == generation && isRestoreCurrent()
+    fun awaitBackdropPaint(onPaint: (ReaderChromeBackdrop) -> Unit) {
+        if (!isCurrent()) return
+        val backdrop = chromeBackdrop()
+        if (!hasStagedChromeBackdrop(backdrop)) {
+            evaluateJavascript(stageChromeBackdrop(backdrop)) { awaitBackdropPaint(onPaint) }
+            return
+        }
+        postVisualStateCallback(generation, object : WebView.VisualStateCallback() {
             override fun onComplete(requestId: Long) {
-                post {
-                    if (acceptsReaderUpdates() && readerRestoreGenerations[this@showAfterReaderRestore] == generation) {
-                        restoreCompletion {
-                            if (acceptsReaderUpdates() && readerRestoreGenerations[this@showAfterReaderRestore] == generation) {
-                                animate().cancel()
-                                alpha = 1f
-                                true
-                            } else {
-                                false
-                            }
-                        }
-                    }
-                }
+                post { if (isCurrent()) onPaint(backdrop) }
             }
-        },
-    )
+        })
+        postInvalidateOnAnimation()
+    }
+    awaitBackdropPaint { paintedBackdrop ->
+        restoreCompletion { onShown ->
+            fun reveal(readyBackdrop: ReaderChromeBackdrop) {
+                if (!isCurrent()) return
+                // Narration can prepare a cue while focus and chrome settings change.
+                if (readyBackdrop != chromeBackdrop() || !hasStagedChromeBackdrop(readyBackdrop)) {
+                    awaitBackdropPaint(::reveal)
+                    return
+                }
+                animate().cancel()
+                alpha = 1f
+                markChromeBackdropReady()
+                onShown()
+            }
+            reveal(paintedBackdrop)
+        }
+    }
 }
 
 internal fun WebView.evaluateReaderSetupScript(
@@ -1722,29 +1685,42 @@ internal fun WebView.evaluateReaderSetupScript(
     // payload starts with empty cue state. Post-restore delivery must not repeat
     // that installation and invalidate the chapter's warmed text geometry.
     // A changed payload/version still takes the normal update path below.
-    readerAppliedSasayakiCues[this] = ReaderAppliedSasayakiCues(restoreToken, sasayakiCuesJson ?: "[]", cuesVersion)
+    val snapshot = ReaderAppliedSasayakiCues(restoreToken, sasayakiCuesJson ?: "[]", cuesVersion)
+    readerAppliedSasayakiCues[this] = ReaderSasayakiCueInstallation(snapshot)
     evaluateJavascript(source, null)
 }
 
 internal fun WebView.applyReaderSasayakiCues(loadKey: String, cuesJson: String, version: Any? = null, onReady: () -> Unit) {
     if (!acceptsReaderUpdates()) return
-    val appliedCues = ReaderAppliedSasayakiCues(loadKey, cuesJson, version)
-    if (readerAppliedSasayakiCues[this] == appliedCues) { onReady(); return }
-    readerAppliedSasayakiCues[this] = appliedCues
+    val snapshot = ReaderAppliedSasayakiCues(loadKey, cuesJson, version)
+    val current = readerAppliedSasayakiCues[this]
+    if (current?.snapshot == snapshot) {
+        val waiting = current.waiting
+        if (waiting == null) onReady() else waiting += onReady
+        return
+    }
+    val callbacks = mutableListOf(onReady)
+    val installation = ReaderSasayakiCueInstallation(snapshot, callbacks)
+    readerAppliedSasayakiCues[this] = installation
     evaluateJavascript(ReaderPaginationScripts.applySasayakiCuesInvocation(cuesJson)) {
-        if (acceptsReaderUpdates() && readerAppliedSasayakiCues[this] == appliedCues) onReady()
+        installation.waiting = null
+        for (callback in callbacks) {
+            if (!acceptsReaderUpdates() || readerAppliedSasayakiCues[this] !== installation) break
+            callback()
+        }
     }
 }
 
 private fun releaseReaderWebView(webView: HoshiReaderWebView) {
     if (webView.isReleased) return
+    webView.pageTurnHost?.abort()
     webView.animate().cancel()
-    readerPendingProgressSaveCallbacks.remove(webView)?.let(webView::removeCallbacks)
+    webView.pendingContinuousSave = null
     readerRestoreGenerations.remove(webView)
     readerAppliedSasayakiCues.remove(webView)
     readerPageTurnProgressRequestIds.remove(webView)
     webView.releaseForDestroy()
-    webView.setOnTouchListener(null)
+    webView.clearTouchListener()
     webView.setOnScrollChangeListener(null)
     webView.webViewClient = WebViewClient()
     webView.removeJavascriptInterface("HoshiTextSelection")
@@ -1763,13 +1739,15 @@ private data class ReaderAppliedSasayakiCues(
     val version: Any?,
 )
 
+private class ReaderSasayakiCueInstallation(
+    val snapshot: ReaderAppliedSasayakiCues,
+    var waiting: MutableList<() -> Unit>? = null,
+)
+
 private val readerRestoreGenerations = WeakHashMap<WebView, Long>()
-private val readerAppliedSasayakiCues = WeakHashMap<WebView, ReaderAppliedSasayakiCues>()
-private val readerPendingProgressSaveCallbacks = WeakHashMap<WebView, Runnable>()
+private val readerAppliedSasayakiCues = WeakHashMap<WebView, ReaderSasayakiCueInstallation>()
 private val readerPageTurnProgressRequestIds = WeakHashMap<WebView, Long>()
 private var readerPageTurnProgressRequestId = 0L
-private const val CONTINUOUS_PROGRESS_THROTTLE_MS = 50L
-private const val CONTINUOUS_SCROLL_SAVE_IDLE_DELAY_MS = 250L
 
 
 private const val ReaderSasayakiMatchFileName = "sasayaki_match.json"

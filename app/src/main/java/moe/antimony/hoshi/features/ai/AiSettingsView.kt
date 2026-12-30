@@ -1,23 +1,17 @@
 package moe.antimony.hoshi.features.ai
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextObfuscationMode
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,14 +27,17 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.antimony.hoshi.R
 import moe.antimony.hoshi.features.settings.SettingsDetailScaffold
+import moe.antimony.hoshi.features.settings.SettingsEditRow
+import moe.antimony.hoshi.features.settings.SettingsGroupSpacing
+import moe.antimony.hoshi.features.settings.SettingsMenuRow
+import moe.antimony.hoshi.features.settings.SettingsPagePadding
+import moe.antimony.hoshi.features.settings.SettingsSection
+import moe.antimony.hoshi.features.settings.SettingsSwitchRow
 import moe.antimony.hoshi.ui.HoshiAlertDialog as AlertDialog
-import moe.antimony.hoshi.ui.HoshiDropdownMenu as DropdownMenu
 import moe.antimony.hoshi.ui.asString
 import moe.antimony.hoshi.ui.hoshiOutlinedTextFieldColors
 import moe.antimony.hoshi.ui.hoshiSingleLineTextFieldLineLimits
 import moe.antimony.hoshi.ui.rememberSyncedTextFieldState
-import moe.antimony.hoshi.ui.theme.hoshiContainerBorder
-import moe.antimony.hoshi.ui.theme.hoshiSurfaces
 
 private enum class AiTextDialog { ApiKey, Model, Language }
 
@@ -121,83 +118,52 @@ fun AiSettingsView(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+            contentPadding = SettingsPagePadding,
+            verticalArrangement = Arrangement.spacedBy(SettingsGroupSpacing),
         ) {
-            item {
-                AiCard {
-                    ListItem(
-                        colors = ListItemDefaults.colors(containerColor = hoshiSurfaces.group),
-                        headlineContent = { Text(stringResource(R.string.ai_enabled)) },
-                        supportingContent = { Text(stringResource(R.string.ai_enabled_description)) },
-                        trailingContent = {
-                            Switch(checked = settings.enabled, onCheckedChange = viewModel::setEnabled)
-                        },
+            item(key = "enabled") {
+                SettingsSection(footer = stringResource(R.string.ai_privacy_note)) {
+                    SettingsSwitchRow(
+                        label = stringResource(R.string.ai_enabled),
+                        supportingText = stringResource(R.string.ai_enabled_description),
+                        checked = settings.enabled,
+                        onCheckedChange = viewModel::setEnabled,
                     )
                 }
             }
-            item {
-                AiCard {
-                    ListItem(
-                        colors = ListItemDefaults.colors(containerColor = hoshiSurfaces.group),
-                        headlineContent = { Text(stringResource(R.string.ai_api_key)) },
-                        supportingContent = {
-                            Column {
-                                Text(
-                                    when {
-                                        !settings.hasApiKey -> stringResource(R.string.none)
-                                        keySuffix != null -> stringResource(R.string.ai_api_key_saved_masked, maskedApiKey(keySuffix!!))
-                                        else -> stringResource(R.string.ai_api_key_saved)
-                                    },
-                                )
-                                Text(
-                                    text = stringResource(R.string.ai_api_key_help),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+            item(key = "key") {
+                SettingsSection(footer = stringResource(R.string.ai_api_key_help)) {
+                    SettingsEditRow(
+                        label = stringResource(R.string.ai_api_key),
+                        value = keySuffix.let { suffix ->
+                            when {
+                                !settings.hasApiKey -> stringResource(R.string.none)
+                                suffix != null -> stringResource(R.string.ai_api_key_saved_masked, maskedApiKey(suffix))
+                                else -> stringResource(R.string.ai_api_key_saved)
                             }
                         },
-                        trailingContent = {
-                            TextButton(onClick = { draft = ""; dialog = AiTextDialog.ApiKey }) {
-                                Text(stringResource(R.string.action_edit))
-                            }
-                        },
+                        onEdit = { draft = ""; dialog = AiTextDialog.ApiKey },
                     )
-                    HorizontalDivider()
+                }
+            }
+            item(key = "model") {
+                SettingsSection {
                     AiModelRow(
                         model = settings.model,
-                        check = modelCheck,
                         onSelectPreset = viewModel::setModel,
                         onCustom = { draft = settings.model; dialog = AiTextDialog.Model },
                     )
-                    HorizontalDivider()
-                    ListItem(
-                        colors = ListItemDefaults.colors(containerColor = hoshiSurfaces.group),
-                        headlineContent = { Text(stringResource(R.string.ai_language)) },
-                        supportingContent = {
-                            Column {
-                                Text(settings.explanationLanguage)
-                                Text(
-                                    text = stringResource(R.string.ai_language_help),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        },
-                        trailingContent = {
-                            TextButton(onClick = { draft = settings.explanationLanguage; dialog = AiTextDialog.Language }) {
-                                Text(stringResource(R.string.action_edit))
-                            }
-                        },
+                }
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { AiCheckStatusText(modelCheck) }
+            }
+            item(key = "language") {
+                SettingsSection(footer = stringResource(R.string.ai_language_help)) {
+                    SettingsEditRow(
+                        label = stringResource(R.string.ai_language),
+                        value = settings.explanationLanguage,
+                        onEdit = { draft = settings.explanationLanguage; dialog = AiTextDialog.Language },
                     )
                 }
-            }
-            item {
-                Text(
-                    text = stringResource(R.string.ai_privacy_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
             }
         }
     }
@@ -221,56 +187,20 @@ private fun AiCheckStatusText(check: AiCheckState) {
 @Composable
 private fun AiModelRow(
     model: String,
-    check: AiCheckState,
     onSelectPreset: (String) -> Unit,
     onCustom: () -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    val preset = AiModelPreset.forModel(model)
-    ListItem(
-        colors = ListItemDefaults.colors(containerColor = hoshiSurfaces.group),
-        headlineContent = { Text(stringResource(R.string.ai_model)) },
-        supportingContent = {
-            Column {
-                Text(model)
-                Text(
-                    text = stringResource(preset?.descriptionRes ?: R.string.ai_model_custom_description),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                AiCheckStatusText(check)
-            }
-        },
-        trailingContent = {
-            TextButton(onClick = { expanded = true }) { Text(stringResource(R.string.action_choose)) }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                AiModelPreset.entries.forEach { item ->
-                    DropdownMenuItem(
-                        text = {
-                            Column {
-                                Text(item.modelId)
-                                Text(
-                                    stringResource(item.descriptionRes),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        },
-                        onClick = {
-                            expanded = false
-                            onSelectPreset(item.modelId)
-                        },
-                    )
-                }
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.ai_model_custom)) },
-                    onClick = {
-                        expanded = false
-                        onCustom()
-                    },
-                )
-            }
-        },
+    val current = AiModelPreset.forModel(model)
+    // The last choice opens the editor for any other model name.
+    SettingsMenuRow(
+        label = stringResource(R.string.ai_model),
+        value = model,
+        options = AiModelPreset.entries + null,
+        isSelected = { it == current },
+        itemLabel = { it?.modelId ?: stringResource(R.string.ai_model_custom) },
+        itemSupportingText = { stringResource(it?.descriptionRes ?: R.string.ai_model_custom_description) },
+        supportingText = stringResource(current?.descriptionRes ?: R.string.ai_model_custom_description),
+        onSelect = { preset -> if (preset == null) onCustom() else onSelectPreset(preset.modelId) },
     )
 }
 
@@ -369,17 +299,4 @@ private fun AiTextEditDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
-}
-
-@Composable
-private fun AiCard(content: @Composable () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = hoshiSurfaces.group,
-        tonalElevation = 0.dp,
-        border = hoshiContainerBorder(),
-        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-    ) {
-        Column { content() }
-    }
 }

@@ -1,6 +1,5 @@
 package moe.antimony.hoshi.features.reader
 
-import androidx.compose.ui.graphics.Color
 import moe.antimony.hoshi.features.display.AppDisplaySettings
 import moe.antimony.hoshi.features.display.DisplayPalettePreset
 import moe.antimony.hoshi.features.display.DisplayPaletteSlot
@@ -9,7 +8,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class ReaderSettingsTest {
     @Test
@@ -108,7 +106,7 @@ class ReaderSettingsTest {
     }
 
     @Test
-    fun defaultsMatchIosUserConfigFirstRunValuesWithAndroidFontPreset() {
+    fun defaultsFollowIosFirstRunSettingsWithAndroidOverrides() {
         val settings = ReaderSettings()
 
         assertFalse(settings.eInkMode)
@@ -136,8 +134,7 @@ class ReaderSettingsTest {
         assertFalse(settings.showReadingTime)
         assertTrue(settings.showProgress)
         assertFalse(settings.showChapterProgress)
-        assertEquals(20, settings.chapterSwipeDistance)
-        assertEquals(72, settings.pageSwipeThresholdPx)
+        assertFalse(settings.disablePageSwipes)
         assertTrue(settings.popupSwipeToDismiss)
         assertEquals(30, settings.popupSwipeThreshold)
         assertFalse(settings.openLastReadBookOnLaunch)
@@ -151,14 +148,6 @@ class ReaderSettingsTest {
         assertEquals(32, 31.coerceReaderTopSafeAreaDp())
         assertEquals(40, 39.coerceReaderTopSafeAreaDp())
         assertEquals(72, 73.coerceReaderTopSafeAreaDp())
-    }
-
-    @Test
-    fun pageSwipeThresholdKeepsLegacyDefaultAndAllowsDisabledValue() {
-        assertEquals(0, (-1).coerceReaderPageSwipeThresholdPx())
-        assertEquals(0, 0.coerceReaderPageSwipeThresholdPx())
-        assertEquals(72, 72.coerceReaderPageSwipeThresholdPx())
-        assertEquals(360, 500.coerceReaderPageSwipeThresholdPx())
     }
 
     @Test
@@ -404,10 +393,20 @@ class ReaderSettingsTest {
         assertEquals("fixed !important", body["position"])
         assertEquals("auto !important", body["overflow-x"])
         assertEquals("hidden !important", body["overflow-y"])
+        assertEquals("none auto !important", body["overscroll-behavior"])
         assertEquals("var(--hoshi-continuous-height, 100.0vh) !important", body["height"])
         assertEquals("hidden !important", root["overflow"])
         assertFalse(body.containsKey("column-width"))
         assertFalse(body.containsKey("column-gap"))
+    }
+
+    @Test
+    fun horizontalContinuousReaderDisablesOverscrollOnTheVerticalAxis() {
+        val css = ReaderContentStyles.styleTag(
+            ReaderSettings(viewMode = ReaderViewMode.Continuous, verticalWriting = false),
+        )
+
+        assertEquals("auto none !important", cssDeclarationsForSelector(css, "body")["overscroll-behavior"])
     }
 
     @Test
@@ -781,12 +780,20 @@ class ReaderSettingsTest {
 
     @Test
     fun paragraphUsesPaginatedColumnsAndUpstreamFragmentStyling() {
-        val css = ReaderContentStyles.styleTag(ReaderSettings(paragraphMode = true))
+        val paragraph = ReaderSettings(paragraphMode = true)
+        val css = ReaderContentStyles.styleTag(paragraph)
         assertTrue(css.contains("column-fill: auto !important"))
         assertTrue(css.contains("p.hoshi-paragraph"))
         assertTrue(css.contains(".hoshi-fragment + .hoshi-fragment"))
-        assertFalse(ReaderContentStyles.styleTag(ReaderSettings()).contains("p.hoshi-paragraph"))
-        assertFalse(ReaderContentStyles.styleTag(ReaderSettings(viewMode = ReaderViewMode.Continuous, paragraphMode = true)).contains("p.hoshi-paragraph"))
+        assertTrue(css.contains("align-content: center !important"))
+        assertTrue(css.contains("inline-size: fit-content !important"))
+        assertTrue(css.contains("margin-inline: auto !important"))
+        val startCss = ReaderContentStyles.styleTag(paragraph.copy(centerText = false))
+        assertTrue(startCss.contains("align-content: center !important"))
+        assertFalse(startCss.contains("inline-size: fit-content !important"))
+        assertFalse(startCss.contains("margin-inline: auto !important"))
+        assertFalse(ReaderContentStyles.styleTag(paragraph.copy(paragraphMode = false)).contains("p.hoshi-paragraph"))
+        assertFalse(ReaderContentStyles.styleTag(paragraph.copy(viewMode = ReaderViewMode.Continuous)).contains("p.hoshi-paragraph"))
     }
 
     @Test
@@ -812,32 +819,6 @@ class ReaderSettingsTest {
         assertTrue(css.contains("svg.blurred {"))
         assertTrue(css.contains("filter: blur(24px) !important;"))
         assertTrue(css.contains("clip-path: inset(0);"))
-    }
-
-    @Test
-    fun twoOptionAppearanceSegmentsReserveEnoughWidthForContinuousLabel() {
-        assertEquals(120, segmentedControlWidthDp(optionCount = 2))
-        assertEquals(100, segmentedControlWidthDp(listOf("縦", "横")))
-        assertEquals(120, segmentedControlWidthDp(listOf("Top", "Bottom")))
-        assertEquals(180, segmentedControlWidthDp(listOf("Paginated", "Continuous")))
-        assertEquals(180, segmentedControlWidthDp(listOf("Block", "Sentences")))
-    }
-
-    @Test
-    fun eInkAppearanceSegmentsUseInverseSelectedColors() {
-        val colors = readerSegmentedControlColors(
-            eInkMode = true,
-            background = Color.White,
-            content = Color.Black,
-            surfaceVariant = Color.White,
-            primaryContainer = Color.Black,
-            onPrimaryContainer = Color.White,
-        )
-
-        assertEquals(Color.White, colors.container)
-        assertEquals(Color.Black, colors.selected)
-        assertEquals(Color.White, colors.selectedContent)
-        assertEquals(Color.Black, colors.unselectedContent)
     }
 
     private fun cssDeclarationsForSelector(css: String, selector: String): Map<String, String> =

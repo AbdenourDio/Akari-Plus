@@ -1,6 +1,7 @@
 package moe.antimony.hoshi.features.sync
 
 import java.io.File
+import java.nio.file.NoSuchFileException
 import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -10,12 +11,13 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import moe.antimony.hoshi.epub.BookMetadata
+import moe.antimony.hoshi.epub.BookEntry
 import moe.antimony.hoshi.epub.BookInfo
+import moe.antimony.hoshi.epub.BookMetadata
 import moe.antimony.hoshi.epub.BookRepository
 import moe.antimony.hoshi.epub.EpubBookParser
 import moe.antimony.hoshi.epub.EpubTocItem
-import moe.antimony.hoshi.epub.writeMinimalExtractedEpub
+import moe.antimony.hoshi.epub.writeMinimalEpubArchive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -34,18 +36,16 @@ class TtuBookDataConverterTest {
     fun exportBookDataWritesIosCompatibleArchiveShape() = runBlocking {
         val repository = BookRepository(tempFolder.root)
         val root = repository.createBookDirectory("export-book")
-        val extracted = tempFolder.newFolder("export-extracted")
-        writeMinimalExtractedEpub(
-            extracted,
+        val epub = root.resolve("export-book.epub")
+        writeMinimalEpubArchive(
+            epub,
             title = "Export Book",
             firstChapterHtml = """
                 <html><body><p>First<img src="../images/cover.jpg"/></p><br class="clear"/></body></html>
             """.trimIndent(),
         )
-        val epub = root.resolve("export-book.epub")
-        moe.antimony.hoshi.epub.EpubArchiveExtractor().createArchive(extracted, epub)
         root.resolve("cover.jpg").writeBytes(byteArrayOf(9, 8, 7))
-        val parsed = EpubBookParser().parse(root)
+        val parsed = EpubBookParser().parsePacked(epub)
         val metadata = BookMetadata(
             id = UUID.randomUUID().toString(),
             title = parsed.title,
@@ -201,6 +201,105 @@ class TtuBookDataConverterTest {
     }
 
     @Test
+    fun importBookDataRebuildsAnIncompleteDestination() = runBlocking {
+        val repository = BookRepository(tempFolder.root)
+        val root = repository.createBookDirectoryForImportedTitle("Imported Book")
+        val orphan = root.resolve("incomplete.epub").apply { writeText("partial EPUB") }
+        val source = tempFolder.newFile("recovery-bookdata.zip")
+        writeTtuBookDataFixture(source)
+        val parser = EpubBookParser()
+        val converter = TtuBookDataConverter(repository, parser, tempFolder.root)
+        val changedFolders = mutableListOf<String>()
+        repository.onBookChange = { folder, _ -> changedFolders += folder }
+
+        val entry = converter.importBookData(source)
+
+        assertEquals(root, entry.root)
+        assertEquals(entry.metadata, repository.loadMetadata(root))
+        assertFalse(orphan.exists())
+        assertTrue(root.resolve("cover.png").isFile)
+        assertTrue((repository.loadBookInfo(root)?.characterCount ?: 0) > 0)
+        assertEquals("Imported Book", parser.parse(entry).title)
+        assertEquals(entry, converter.importBookData(source))
+        assertTrue(changedFolders.isEmpty())
+    }
+
+    @Test
+    fun importBookDataRebuildsAnIncompleteDestinationAfterBookshelfDiscovery() = runBlocking {
+        val repository = BookRepository(tempFolder.root)
+        val root = repository.createBookDirectoryForImportedTitle("Imported Book")
+        root.resolve("Imported Book.epub").writeText("partial EPUB")
+        assertTrue(repository.loadBookEntries().isEmpty())
+        assertNull(repository.loadMetadata(root))
+        assertEquals("partial EPUB", root.resolve("Imported Book.epub").readText())
+        val source = tempFolder.newFile("discovered-bookdata.zip")
+        writeTtuBookDataFixture(source)
+        val parser = EpubBookParser()
+        val converter = TtuBookDataConverter(repository, parser, tempFolder.root)
+
+        val entry = converter.importBookData(source)
+
+        assertEquals("Imported Book", entry.metadata.title)
+        assertEquals(entry.metadata, repository.loadMetadata(root))
+        assertEquals("Imported Book", parser.parse(entry).title)
+    }
+
+    @Test
+    fun retryProtectsAReadableTtuArchiveButReplacesAnInterruptedWrite() = runBlocking {
+        val repository = BookRepository(tempFolder.root)
+        val root = repository.createBookDirectoryForImportedTitle("Imported Book")
+        val placeholder = BookMetadata("placeholder", folder = root.name, lastAccess = 0.0)
+        repository.saveMetadata(root, placeholder)
+        val source = tempFolder.newFile("retry-bookdata.zip")
+        writeTtuBookDataFixture(source)
+        val converter = TtuBookDataConverter(repository, EpubBookParser(), tempFolder.root)
+        val staged = root.resolve("Imported Book.epub")
+        writeMinimalEpubArchive(staged, title = "Keep my book")
+        val bytes = staged.readBytes()
+
+        assertEquals(placeholder, converter.importBookData(source).metadata)
+        assertTrue(bytes.contentEquals(staged.readBytes()))
+        assertNull(repository.epubFile(root))
+
+        staged.writeText("interrupted")
+        val entry = converter.importBookData(source)
+        assertEquals("Imported Book", entry.metadata.title)
+        assertEquals("Imported Book", EpubBookParser().parse(entry).title)
+    }
+
+    @Test
+    fun importBookDataPreservesAnIncompleteDestinationWhenConversionFails() = runBlocking {
+        val repository = BookRepository(tempFolder.root)
+        val root = repository.createBookDirectoryForImportedTitle("Imported Book")
+        val orphan = root.resolve("incomplete.epub").apply { writeText("partial EPUB") }
+        val source = tempFolder.newFile("invalid-recovery-bookdata.zip")
+        writeTtuBookDataWithNoReadableSections(source, title = "Imported Book")
+        val converter = TtuBookDataConverter(repository, EpubBookParser(), tempFolder.root)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { converter.importBookData(source) }
+        }
+        assertEquals("partial EPUB", orphan.readText())
+        assertNull(repository.loadMetadata(root))
+        assertTrue(tempFolder.root.resolve("ImportTemp").listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun publishingTtuImportRestoresAnIncompleteDestinationWhenTheStageDisappears() = runBlocking {
+        val repository = BookRepository(tempFolder.root)
+        val root = repository.createBookDirectoryForImportedTitle("Imported Book")
+        val orphan = root.resolve("incomplete.epub").apply { writeText("partial EPUB") }
+        val stagedRoot = tempFolder.root.resolve("missing-stage").resolve(root.name)
+        val metadata = BookMetadata(id = "staged", title = root.name, folder = root.name, lastAccess = 1.0)
+
+        assertThrows(NoSuchFileException::class.java) {
+            runBlocking { repository.publishTtuImport(BookEntry(stagedRoot, metadata)) }
+        }
+        assertEquals("partial EPUB", orphan.readText())
+        assertNull(repository.loadMetadata(root))
+    }
+
+    @Test
     fun importBookDataPreservesLongTitleWhileUsingByteSafePhysicalNames() = runBlocking {
         val repository = BookRepository(tempFolder.root)
         val title = "長".repeat(86)
@@ -240,7 +339,7 @@ class TtuBookDataConverterTest {
         assertTrue(opf.contains("""idref="xhtml-0""""))
         assertFalse(opf.contains("""id="i-pic 1""""))
         assertFalse(opf.contains("""id="1""""))
-        assertEquals("Manifest Id Book", EpubBookParser().parse(entry.root).title)
+        assertEquals("Manifest Id Book", EpubBookParser().parse(entry).title)
     }
 
     @Test

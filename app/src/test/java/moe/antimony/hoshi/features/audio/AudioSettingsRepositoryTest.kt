@@ -20,36 +20,9 @@ class AudioSettingsRepositoryTest {
     val tempFolder = TemporaryFolder()
 
     @Test
-    fun emitsDefaultSettingsWhenThereIsNoLegacyStore() = runBlocking {
+    fun emitsDefaultsFromAnEmptyDataStore() = runBlocking {
         repository().use { repository ->
             assertEquals(AudioSettings(), repository.settings.first())
-        }
-    }
-
-    @Test
-    fun migratesLegacySharedPreferencesSettingsOnceAndNormalizesLocalSource() = runBlocking {
-        val legacy = FakeLegacyAudioSettingsSource(
-            AudioSettings(
-                audioSources = AudioSettings.DefaultAudioSources,
-                enableLocalAudio = true,
-                enableAutoplay = true,
-                playbackMode = AudioPlaybackMode.Duck,
-            ),
-        )
-
-        repository(legacy).use { repository ->
-            val migrated = repository.settings.first()
-
-            assertTrue(migrated.enableLocalAudio)
-            assertTrue(migrated.enableAutoplay)
-            assertEquals(AudioPlaybackMode.Duck, migrated.playbackMode)
-            assertEquals(AudioSettings.LocalAudioSource, migrated.audioSources.first())
-            assertEquals(1, migrated.audioSources.count { it.url == AudioSettings.LocalAudioSource.url })
-
-            repository.update { it.copy(enableAutoplay = false) }
-            assertFalse(repository.settings.first().enableAutoplay)
-            assertEquals(1, legacy.loadCount)
-            assertEquals(1, legacy.clearObsoleteKeyCount)
         }
     }
 
@@ -82,24 +55,51 @@ class AudioSettingsRepositoryTest {
     }
 
     @Test
+    fun reorderUsesLatestSourcesAndKeepsLocalSourceFirst() = runBlocking {
+        repository().use { repository ->
+            val originalOrder = repository.settings.first().audioSources.map { it.url }
+            repository.update {
+                it.withLocalAudioEnabled(true)
+                    .withAudioSourceEnabled(BuiltInAudioSource.Jisho.settingsSource(), false)
+                    .copy(enableAutoplay = true)
+            }
+
+            repository.update { it.withReorderedOnlineSources(originalOrder, originalOrder.reversed()) }
+
+            val saved = repository.settings.first()
+            assertEquals(listOf("Local", "Jisho", "LanguagePod101", "JapanesePod101"), saved.audioSources.map { it.name })
+            assertFalse(saved.audioSources.first { it.name == "Jisho" }.isEnabled)
+            assertTrue(saved.enableAutoplay)
+        }
+    }
+
+    @Test
+    fun reorderRejectsDraftWhenOnlineSourceOrderChangedInTheMeantime() = runBlocking {
+        repository().use { repository ->
+            val originalOrder = repository.settings.first().audioSources.map { it.url }
+            val newerOrder = listOf(originalOrder[1], originalOrder[0], originalOrder[2])
+            repository.update { it.withReorderedOnlineSources(originalOrder, newerOrder) }
+
+            repository.update { it.withReorderedOnlineSources(originalOrder, originalOrder.reversed()) }
+
+            assertEquals(listOf("LanguagePod101", "JapanesePod101", "Jisho"), repository.settings.first().audioSources.map { it.name })
+        }
+    }
+
+    @Test
     fun invalidPlaybackModeFallsBackToInterruptInDataStoreContract() {
         assertEquals(AudioPlaybackMode.Interrupt, AudioPlaybackMode.fromRawValue("unknown"))
         assertEquals(AudioPlaybackMode.Interrupt, AudioPlaybackMode.fromRawValue(null))
     }
 
-    private fun repository(
-        legacySource: AudioSettingsLegacySource? = null,
-    ): RepositoryHandle {
+    private fun repository(): RepositoryHandle {
         val scope = CoroutineScope(Dispatchers.IO + Job())
         val dataStore = PreferenceDataStoreFactory.create(
             scope = scope,
             produceFile = { tempFolder.newFile("audio-settings.preferences_pb") },
         )
         return RepositoryHandle(
-            repository = AudioSettingsRepository(
-                dataStore = dataStore,
-                legacySource = legacySource,
-            ),
+            repository = AudioSettingsRepository(dataStore),
             scope = scope,
         )
     }
@@ -117,24 +117,6 @@ class AudioSettingsRepositoryTest {
 
         override fun close() {
             scope.cancel()
-        }
-    }
-
-    private class FakeLegacyAudioSettingsSource(
-        private val settings: AudioSettings,
-    ) : AudioSettingsLegacySource {
-        var loadCount = 0
-            private set
-        var clearObsoleteKeyCount = 0
-            private set
-
-        override fun load(): AudioSettings {
-            loadCount += 1
-            return settings
-        }
-
-        override fun clearObsoleteLocalAudioDatabaseUri() {
-            clearObsoleteKeyCount += 1
         }
     }
 }

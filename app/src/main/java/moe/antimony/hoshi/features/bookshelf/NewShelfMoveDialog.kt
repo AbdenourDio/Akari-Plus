@@ -1,11 +1,9 @@
 package moe.antimony.hoshi.features.bookshelf
 
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import moe.antimony.hoshi.ui.HoshiAlertDialog as AlertDialog
+import moe.antimony.hoshi.ui.HoshiEditDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -15,9 +13,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import moe.antimony.hoshi.R
+import moe.antimony.hoshi.content.ContentLanguageProfile
 import moe.antimony.hoshi.epub.BookShelf
 import moe.antimony.hoshi.features.sync.syncKey
 import moe.antimony.hoshi.ui.asString
+import moe.antimony.hoshi.ui.hoshiContentKeyboardOptions
 import moe.antimony.hoshi.ui.hoshiOutlinedTextFieldColors
 import moe.antimony.hoshi.ui.hoshiSingleLineTextFieldLineLimits
 import moe.antimony.hoshi.ui.rememberSyncedTextFieldState
@@ -43,6 +43,7 @@ internal fun validateNewShelfName(
 @Composable
 internal fun NewShelfMoveDialog(
     shelves: List<BookShelf>,
+    contentLanguageProfile: ContentLanguageProfile,
     name: String,
     status: ShelfCreationMoveStatus,
     onNameChanged: (String) -> Unit,
@@ -67,8 +68,12 @@ internal fun NewShelfMoveDialog(
         focusRequester.requestFocus()
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
+    HoshiEditDialog(
+        onDismiss = onDismiss,
+        onSave = onConfirm,
+        saveLabel = stringResource(R.string.bookshelf_create_and_move),
+        canSave = validation == NewShelfNameValidation.Valid,
+        saving = isSubmitting,
         title = { Text(stringResource(R.string.bookshelf_create_shelf)) },
         text = {
             OutlinedTextField(
@@ -77,7 +82,7 @@ internal fun NewShelfMoveDialog(
                 lineLimits = hoshiSingleLineTextFieldLineLimits(),
                 scrollState = nameScrollState,
                 colors = hoshiOutlinedTextFieldColors(),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardOptions = hoshiContentKeyboardOptions(contentLanguageProfile, imeAction = ImeAction.Done),
                 isError = errorText != null,
                 supportingText = errorText?.let { message ->
                     { Text(message) }
@@ -85,19 +90,6 @@ internal fun NewShelfMoveDialog(
                 enabled = !isSubmitting,
                 modifier = Modifier.focusRequester(focusRequester),
             )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-                enabled = validation == NewShelfNameValidation.Valid && !isSubmitting,
-            ) {
-                Text(stringResource(R.string.bookshelf_create_and_move))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSubmitting) {
-                Text(stringResource(R.string.action_cancel))
-            }
         },
     )
 }

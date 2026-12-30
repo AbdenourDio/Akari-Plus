@@ -3,6 +3,7 @@ package moe.antimony.hoshi.features.bookshelf
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
+import androidx.core.net.toUri
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.async
@@ -12,19 +13,21 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.antimony.hoshi.di.CacheDir
+import moe.antimony.hoshi.di.DefaultDispatcher
 import moe.antimony.hoshi.di.IoDispatcher
-import moe.antimony.hoshi.dictionary.DictionaryRepository
+import moe.antimony.hoshi.epub.SeriesLibrary
+import moe.antimony.hoshi.epub.BookInfoCountCache
 import moe.antimony.hoshi.epub.BookEntry
+import moe.antimony.hoshi.epub.BookEpubFile
+import moe.antimony.hoshi.epub.readBookEpubFile
 import moe.antimony.hoshi.epub.BookMetadata
 import moe.antimony.hoshi.epub.BookRepository
 import moe.antimony.hoshi.epub.BookShelf
+import moe.antimony.hoshi.epub.SavedShelfEdit
 import moe.antimony.hoshi.epub.BookSortOption
 import moe.antimony.hoshi.epub.BookReadingState
 import moe.antimony.hoshi.epub.Bookmark
 import moe.antimony.hoshi.epub.EpubBook
-import moe.antimony.hoshi.epub.EpubBookParser
-import moe.antimony.hoshi.epub.LegacyBookMigrationProgress
-import moe.antimony.hoshi.epub.isUuidString
 import moe.antimony.hoshi.features.sync.GoogleDriveSyncManager
 import moe.antimony.hoshi.features.sync.syncKey
 import moe.antimony.hoshi.features.sync.StatisticsSyncMode
@@ -34,14 +37,18 @@ import moe.antimony.hoshi.features.sync.DriveSyncDataSource
 import moe.antimony.hoshi.features.sync.GoogleDriveApiException
 import moe.antimony.hoshi.features.sync.SyncDirection
 import moe.antimony.hoshi.features.sync.TtuSyncManager
+import moe.antimony.hoshi.features.sync.SyncShelves
 import moe.antimony.hoshi.features.sync.SyncResult
 import moe.antimony.hoshi.features.sync.SyncProvider
+import moe.antimony.hoshi.features.sync.SyncStorage
 import moe.antimony.hoshi.features.sync.SyncSettingsRepository
 import moe.antimony.hoshi.features.sync.TtuBookDataConverter
 import moe.antimony.hoshi.features.sync.TtuProgress
 import moe.antimony.hoshi.features.sync.TtuSyncRules
 import moe.antimony.hoshi.features.sync.TtuAudioBook
 import moe.antimony.hoshi.features.sync.googleDriveCoverCacheDirectory
+import moe.antimony.hoshi.features.sync.hasCurrentRemoteEpub
+import moe.antimony.hoshi.features.sync.hasOlderLocalEpub
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import moe.antimony.hoshi.features.sync.resolveTtuCharacterPosition
@@ -51,11 +58,13 @@ import java.text.Collator
 import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.StateFlow
 
 internal interface BookshelfRepository {
+    val remoteBooksRevision: StateFlow<Long>
+
     suspend fun loadBooks(
-        sortOption: BookSortOption,
-        onLegacyBookMigrationProgress: (LegacyBookMigrationProgress) -> Unit = {},
+        resolveSeries: (List<BookEntry>, SeriesLibrary) -> BookSeriesCatalog,
     ): BookshelfLoadResult
     suspend fun loadBook(entry: BookEntry): BookshelfBookSnapshot?
     suspend fun loadBookReadingStates(entries: List<BookEntry>): Map<String, BookReadingState>
@@ -63,33 +72,36 @@ internal interface BookshelfRepository {
     suspend fun loadRemoteBooks(localEntries: List<BookEntry>): RemoteBookshelfLoadResult
     suspend fun openBook(entry: BookEntry): BookEntry
     suspend fun downloadBook(entry: BookEntry, onProgress: (Double) -> Unit)
-    suspend fun importBook(uri: Uri): String
+    suspend fun importBook(uri: Uri, targetShelf: String? = null): BookEntry
     suspend fun exportBook(entry: BookEntry, uri: Uri)
     suspend fun importRemoteBook(
         entry: RemoteBookEntry,
         syncStats: Boolean,
         syncAudioBook: Boolean,
         onProgress: (Double) -> Unit,
-    ): String
+    )
     suspend fun deleteRemoteBook(entry: RemoteBookEntry)
     suspend fun deleteBook(entry: BookEntry)
     suspend fun deleteLocalBook(entry: BookEntry)
+    suspend fun removeBookEpub(entry: BookEntry, expected: BookEpubFile): Boolean
+    suspend fun bookEpubFiles(entries: List<BookEntry>): Map<String, BookEpubFile>
     suspend fun deleteBooks(entries: Collection<BookEntry>)
-    suspend fun moveBooks(bookIds: Set<String>, shelfName: String?)
-    suspend fun createShelf(name: String)
-    suspend fun createShelfAndMoveBooks(name: String, bookIds: Set<String>): List<BookShelf>?
-    suspend fun deleteShelf(name: String)
-    suspend fun renameShelf(oldName: String, newName: String)
-    suspend fun moveShelf(fromIndex: Int, toIndex: Int)
-    suspend fun markRead(entry: BookEntry)
+    suspend fun moveBooks(entries: List<BookEntry>, shelfName: String?): Boolean
+    suspend fun loadShelfOrdering(): SyncShelves
+    suspend fun createShelf(name: String): SavedShelfEdit?
+    suspend fun createShelfAndMoveBooks(name: String, bookIds: Set<String>): SavedShelfEdit?
+    suspend fun deleteShelf(name: String): SavedShelfEdit?
+    suspend fun updateSeriesLibrary(transform: (SeriesLibrary) -> SeriesLibrary): SeriesLibrary
+    suspend fun renameShelf(oldName: String, newName: String): SavedShelfEdit?
+    suspend fun reorderShelves(expectedOrder: List<String>, newOrder: List<String>): Boolean
+    suspend fun setShelfBookOrder(shelf: BookShelf, folders: List<String>?): Boolean
+    suspend fun markRead(entry: BookEntry, completedDate: Long)
+    suspend fun updateCompletionDate(entry: BookEntry, date: Long)
     suspend fun markUnread(entry: BookEntry)
+    suspend fun setSeriesVolume(entry: BookEntry, volume: String?): BookMetadata?
     suspend fun renameBook(entry: BookEntry, title: String?)
     suspend fun setBookProfile(entry: BookEntry, profileId: String?)
-    suspend fun changeSort(sortOption: BookSortOption)
-    suspend fun changeShowReading(showReading: Boolean)
-    suspend fun changeHideCollapsedShelfThumbnails(hide: Boolean)
-    suspend fun changeCoverMode(coverMode: BookshelfCoverMode)
-    suspend fun rebuildLookupQuery()
+    suspend fun updateViewSettings(transform: (BookshelfSettings) -> BookshelfSettings): BookshelfSettings
     suspend fun syncBook(
         entry: BookEntry,
         direction: SyncDirection?,
@@ -103,7 +115,6 @@ internal interface BookshelfRepository {
 internal class AndroidBookshelfRepository @Inject constructor(
     private val contentResolver: ContentResolver,
     private val bookRepository: BookRepository,
-    private val dictionaryRepository: DictionaryRepository,
     private val settingsRepository: BookshelfSettingsRepository,
     private val syncSettingsRepository: SyncSettingsRepository,
     private val syncManager: TtuSyncManager,
@@ -111,18 +122,25 @@ internal class AndroidBookshelfRepository @Inject constructor(
     private val drive: DriveSyncDataSource,
     private val driveAuthorizer: DriveAuthorizer,
     private val ttuBookDataConverter: TtuBookDataConverter,
-    private val bookParser: EpubBookParser,
     private val bookCoverThumbnailStore: BookCoverThumbnailStore,
     @param:CacheDir private val cacheDir: File,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    @param:DefaultDispatcher private val calculationDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : BookshelfRepository {
+    override val remoteBooksRevision get() = syncSettingsRepository.remoteBooksRevision
+
     override suspend fun loadBooks(
-        sortOption: BookSortOption,
-        onLegacyBookMigrationProgress: (LegacyBookMigrationProgress) -> Unit,
+        resolveSeries: (List<BookEntry>, SeriesLibrary) -> BookSeriesCatalog,
     ): BookshelfLoadResult = withContext(ioDispatcher) {
-        val entries = bookRepository.loadBookEntries(sortOption, onLegacyBookMigrationProgress)
+        // A restored route or media intent can open Reader before any shelf snapshot exists.
+        bookRepository.awaitReaderSaves()
+        val entries = hoshiSync.store.reconcileEpubRemovals(bookRepository.discoverBookEntries())
+        val library = bookRepository.loadSeriesLibrary()
+        val catalog = async(calculationDispatcher) { resolveSeries(entries, library) }
         val shelves = bookRepository.loadShelves(entries)
-        val readingStates = loadBookReadingStatesById(entries, bookRepository)
+        val counts = BookInfoCountCache(cacheDir.resolve("bookshelf-bookinfo-counts-v1.json"))
+        val readingStates = loadBookReadingStatesById(entries, bookRepository, counts)
+        counts.finish()
         BookshelfLoadResult(
             entries = entries,
             progressById = readingStates.mapValues { it.value.progress },
@@ -130,14 +148,21 @@ internal class AndroidBookshelfRepository @Inject constructor(
             coverSourcesById = loadBookCoverSourcesById(entries, bookRepository),
             shelves = shelves,
             settings = settingsRepository.settings.first(),
+            seriesLibrary = library,
             canDeleteLocalBookIds = hoshiSync.store.transaction {
-                entries.filter { it.metadata.epub != null && hoshiSync.store.state.books[it.root.name.syncKey()]?.files?.get(moe.antimony.hoshi.features.sync.SyncFileType.epub)?.value != null }.mapTo(mutableSetOf()) { it.metadata.id }
+                entries.filter { it.metadata.epub != null && !it.metadata.epubRemoved &&
+                    hoshiSync.store.state.books[it.root.name.syncKey()].hasCurrentRemoteEpub
+                }.mapTo(mutableSetOf()) { it.metadata.id }
             },
+            seriesCatalog = catalog.await(),
         )
     }
 
     override suspend fun loadBook(entry: BookEntry): BookshelfBookSnapshot? = withContext(ioDispatcher) {
-        loadBookshelfBookSnapshot(entry, bookRepository)
+        loadBookshelfBookSnapshot(entry, bookRepository) { current ->
+            current.metadata.epub != null && !current.metadata.epubRemoved &&
+                hoshiSync.store.state.books[current.root.name.syncKey()].hasCurrentRemoteEpub
+        }
     }
 
     override suspend fun loadBookReadingStates(entries: List<BookEntry>): Map<String, BookReadingState> = withContext(ioDispatcher) {
@@ -168,30 +193,48 @@ internal class AndroidBookshelfRepository @Inject constructor(
     }
 
     override suspend fun downloadBook(entry: BookEntry, onProgress: (Double) -> Unit) = withContext(ioDispatcher) {
-        val current = bookRepository.loadMetadata(entry.root) ?: entry.metadata
-        if (current.epub == null) hoshiSync.downloadBook(current, onProgress)
+        val current = hoshiSync.store.transaction {
+            val metadata = checkNotNull(bookRepository.loadMetadata(entry.root)) { "Book was removed." }
+            check(metadata.id == entry.metadata.id && !metadata.epubRemoved) { "The EPUB is unavailable." }
+            metadata.takeIf { it.epub == null || hoshiSync.store.state.books[entry.root.name.syncKey()].hasOlderLocalEpub() }
+        }
+        if (current != null) hoshiSync.downloadBook(current, onProgress)
     }
 
     override suspend fun openBook(entry: BookEntry): BookEntry = withContext(ioDispatcher) {
-        val metadata = bookRepository.loadMetadata(entry.root) ?: entry.metadata
-        val opened = metadata.copy(lastAccess = bookRepository.currentAppleReferenceDateSeconds())
-        bookRepository.saveMetadata(entry.root, opened)
-        entry.copy(metadata = opened)
+        recordLocalOpen(entry)?.let { return@withContext it }
+        // The state pass may have learned about a newer EPUB since the shelf card was displayed.
+        downloadBook(entry) {}
+        checkNotNull(recordLocalOpen(entry)) { "The EPUB is unavailable." }
     }
 
-    override suspend fun importBook(uri: Uri): String = withContext(ioDispatcher) {
-        val root = bookRepository.importBook(contentResolver, uri) { root, epub ->
-            val parsedBook = bookParser.parse(epub)
-            saveMetadata(root, parsedBook, bookRepository.loadMetadata(root), epub.name)
-            saveBookInfo(root, parsedBook)
-            bookRepository.loadBookmark(root)?.let { bookmark ->
-                val position = parsedBook.bookInfo.resolveTtuCharacterPosition(bookmark.characterCount)
-                bookRepository.saveBookmark(root, bookmark.copy(chapterIndex = position?.spineIndex ?: 0, progress = position?.progress ?: 0.0))
-            }
-            hoshiSync.store.handleBookImport(bookRepository.loadMetadata(root)!!, root)
-            prewarmBookCover(root)
+    private suspend fun recordLocalOpen(entry: BookEntry): BookEntry? =
+        hoshiSync.store.transaction {
+            val metadata = checkNotNull(bookRepository.loadMetadata(entry.root)) { "Book was removed." }
+            check(metadata.id == entry.metadata.id && !metadata.epubRemoved) { "The EPUB is unavailable." }
+            if (metadata.epub == null || hoshiSync.store.state.books[entry.root.name.syncKey()].hasOlderLocalEpub()) return@transaction null
+            val opened = metadata.copy(lastAccess = bookRepository.currentAppleReferenceDateSeconds())
+            bookRepository.saveMetadata(entry.root, opened)
+            entry.copy(metadata = opened)
         }
-        readerBookId(root)
+
+    override suspend fun importBook(uri: Uri, targetShelf: String?): BookEntry = withContext(ioDispatcher) {
+        var shelfAvailable = true
+        var imported: BookEntry? = null
+        val root = bookRepository.importBook(contentResolver, uri) { root, epub, parsedBook ->
+            val metadata = importedMetadata(root, parsedBook, bookRepository.loadMetadata(root), epub.name)
+            shelfAvailable = bookRepository.saveImportedMetadata(root, metadata, targetShelf) { saved ->
+                val entry = BookEntry(root, saved)
+                bookRepository.saveProcessedBookInfo(entry, parsedBook.bookInfo)
+                hoshiSync.store.handleBookImport(saved, root, publishToBookshelf = false)
+                imported = entry
+            }
+        }
+        if (imported != null) prewarmBookCover(root)
+        check(shelfAvailable) { "Imported EPUB, but the destination shelf no longer exists: $targetShelf" }
+        // A duplicate skips the import callback and keeps its existing shelf membership.
+        val entry = imported ?: BookEntry(root, checkNotNull(bookRepository.loadMetadata(root)))
+        hoshiSync.store.reconcileEpubRemovals(listOf(entry)).single()
     }
 
     override suspend fun exportBook(entry: BookEntry, uri: Uri): Unit = withContext(ioDispatcher) {
@@ -205,7 +248,7 @@ internal class AndroidBookshelfRepository @Inject constructor(
         syncStats: Boolean,
         syncAudioBook: Boolean,
         onProgress: (Double) -> Unit,
-    ): String = withContext(ioDispatcher) {
+    ): Unit = withContext(ioDispatcher) {
         val bookDataFile = entry.syncFiles.bookData ?: error("Remote bookdata is missing.")
         val tempRoot = File.createTempFile("remote-bookdata-", ".zip", cacheDir)
         try {
@@ -216,10 +259,10 @@ internal class AndroidBookshelfRepository @Inject constructor(
                 }
             }
             val imported = ttuBookDataConverter.importBookData(tempRoot)
-            hoshiSync.store.handleBookImport(bookRepository.loadMetadata(imported.root)!!, imported.root)
-            importRemoteSidecars(imported, entry, syncStats, syncAudioBook)
-            prewarmBookCover(imported.root)
-            readerBookId(imported.root)
+            hoshiSync.store.finishRemoteImport(imported) {
+                importRemoteSidecars(imported, entry, syncStats, syncAudioBook)
+                prewarmBookCover(imported.root)
+            }
         } finally {
             tempRoot.delete()
         }
@@ -230,111 +273,100 @@ internal class AndroidBookshelfRepository @Inject constructor(
     }
 
     override suspend fun deleteBook(entry: BookEntry) = withContext(ioDispatcher) {
-        bookRepository.loadSasayakiPlayback(entry.root)?.audioUri?.let(::releasePersistedSasayakiAudioUri)
-        hoshiSync.store.prepareBook(entry.root)
-        hoshiSync.store.deleteBook(entry.root.name.syncKey())
+        hoshiSync.store.deleteBook(entry) {
+            bookRepository.loadSasayakiPlayback(entry.root)?.audioUri?.let(::releasePersistedSasayakiAudioUri)
+        }
     }
 
     override suspend fun deleteLocalBook(entry: BookEntry) {
-        hoshiSync.store.deleteLocalBook(entry.root.name.syncKey())
+        hoshiSync.store.deleteLocalBook(entry)
+    }
+
+    override suspend fun removeBookEpub(entry: BookEntry, expected: BookEpubFile) = hoshiSync.store.removeBookEpub(entry, expected)
+
+    override suspend fun bookEpubFiles(entries: List<BookEntry>): Map<String, BookEpubFile> = withContext(ioDispatcher) {
+        bookRepository.storageLock.withLock {
+            buildMap {
+                for (entry in entries) {
+                    if (entry.metadata.epub == null || entry.metadata.epubRemoved) continue
+                    val current = bookRepository.loadMetadata(entry.root) ?: continue
+                    if (current.id != entry.metadata.id || current.epub != entry.metadata.epub) continue
+                    val file = bookRepository.epubFile(entry.root, current)?.readBookEpubFile() ?: continue
+                    put(current.id, file)
+                }
+            }
+        }
     }
 
     override suspend fun deleteBooks(entries: Collection<BookEntry>) = withContext(ioDispatcher) {
         entries.forEach { deleteBook(it) }
     }
 
-    override suspend fun moveBooks(bookIds: Set<String>, shelfName: String?) = withContext(ioDispatcher) {
-        val targetName = shelfName?.syncKey()
-        val shelves = bookRepository.loadShelves()
-            .map { shelf -> shelf.copy(bookIds = shelf.bookIds.filterNot { it in bookIds }) }
-            .map { shelf ->
-                if (shelf.name.syncKey() == targetName) {
-                    shelf.copy(bookIds = (shelf.bookIds + bookIds).distinct())
-                } else {
-                    shelf
-                }
-            }
-        bookRepository.saveShelves(shelves)
-    }
+    override suspend fun moveBooks(entries: List<BookEntry>, shelfName: String?) =
+        bookRepository.moveBooksToShelf(entries, shelfName)
+
+    override suspend fun loadShelfOrdering(): SyncShelves = hoshiSync.store.loadShelves()
 
     override suspend fun createShelf(name: String) = withContext(ioDispatcher) {
         val trimmed = name.trim().syncKey()
-        if (trimmed.isEmpty()) return@withContext
-        val shelves = bookRepository.loadShelves()
-        if (shelves.none { it.name.syncKey() == trimmed }) {
-            bookRepository.saveShelves(shelves + BookShelf(trimmed, emptyList()))
+        if (trimmed.isEmpty()) return@withContext null
+        bookRepository.updateShelves { shelves ->
+            if (shelves.any { it.name.syncKey() == trimmed }) null
+            else shelves + BookShelf(trimmed, emptyList())
         }
     }
 
     override suspend fun createShelfAndMoveBooks(
         name: String,
         bookIds: Set<String>,
-    ): List<BookShelf>? = withContext(ioDispatcher) {
-        val updatedShelves = createShelfAndMoveBooksList(
-            shelves = bookRepository.loadShelves(),
-            name = name,
-            bookIds = bookIds,
-        ) ?: return@withContext null
-        bookRepository.saveShelves(updatedShelves)
-        updatedShelves
+    ): SavedShelfEdit? = withContext(ioDispatcher) {
+        bookRepository.updateShelves { shelves -> createShelfAndMoveBooksList(shelves, name, bookIds) }
     }
 
     override suspend fun deleteShelf(name: String) = withContext(ioDispatcher) {
         val targetName = name.syncKey()
-        bookRepository.saveShelves(bookRepository.loadShelves().filterNot { it.name.syncKey() == targetName })
+        bookRepository.updateShelves { shelves -> shelves.filterNot { it.name.syncKey() == targetName }.takeUnless { it == shelves } }
     }
 
     override suspend fun renameShelf(oldName: String, newName: String) = withContext(ioDispatcher) {
-        val shelves = bookRepository.loadShelves()
-        val renamedShelves = renameShelfList(shelves, oldName, newName)
-        if (renamedShelves != shelves) {
-            bookRepository.saveShelves(renamedShelves)
+        bookRepository.updateShelves { shelves ->
+            renameShelfList(shelves, oldName, newName).takeUnless { it == shelves }
         }
     }
 
-    override suspend fun moveShelf(fromIndex: Int, toIndex: Int) = withContext(ioDispatcher) {
-        val shelves = bookRepository.loadShelves().toMutableList()
-        if (fromIndex !in shelves.indices || toIndex !in shelves.indices || fromIndex == toIndex) {
-            return@withContext
-        }
-        val shelf = shelves.removeAt(fromIndex)
-        shelves.add(toIndex, shelf)
-        bookRepository.saveShelves(shelves)
-    }
+    override suspend fun reorderShelves(expectedOrder: List<String>, newOrder: List<String>): Boolean =
+        withContext(ioDispatcher) { bookRepository.reorderShelves(expectedOrder, newOrder) }
 
-    override suspend fun markRead(entry: BookEntry) = bookRepository.markRead(entry.root)
+    override suspend fun setShelfBookOrder(shelf: BookShelf, folders: List<String>?): Boolean =
+        withContext(ioDispatcher) { bookRepository.setShelfBookOrder(shelf, folders) }
 
-    override suspend fun markUnread(entry: BookEntry) = bookRepository.markUnread(entry.root)
+    override suspend fun markRead(entry: BookEntry, completedDate: Long) = bookRepository.markRead(entry.root, completedDate, entry.metadata.id)
+
+    override suspend fun updateCompletionDate(entry: BookEntry, date: Long) = bookRepository.updateCompletionDate(entry, date)
+
+    override suspend fun markUnread(entry: BookEntry) = bookRepository.markUnread(entry.root, entry.metadata.id)
+
+    override suspend fun updateSeriesLibrary(transform: (SeriesLibrary) -> SeriesLibrary) = bookRepository.updateSeriesLibrary(transform)
+
+    override suspend fun setSeriesVolume(entry: BookEntry, volume: String?) =
+        bookRepository.setSeriesVolume(entry, volume)
 
     override suspend fun renameBook(entry: BookEntry, title: String?) = withContext(ioDispatcher) {
-        val metadata = bookRepository.loadMetadata(entry.root) ?: entry.metadata
-        bookRepository.saveMetadata(entry.root, metadata.copy(renamedTitle = title, modified = System.currentTimeMillis()))
+        bookRepository.storageLock.withLock {
+            val metadata = bookRepository.loadMetadata(entry.root)?.takeIf { it.id == entry.metadata.id } ?: return@withLock
+            bookRepository.saveMetadata(entry.root, metadata.copy(renamedTitle = title, modified = System.currentTimeMillis()))
+        }
     }
 
     override suspend fun setBookProfile(entry: BookEntry, profileId: String?) = withContext(ioDispatcher) {
-        val metadata = bookRepository.loadMetadata(entry.root) ?: entry.metadata
-        bookRepository.saveMetadata(entry.root, metadata.copy(profileId = profileId))
+        bookRepository.storageLock.withLock {
+            val metadata = bookRepository.loadMetadata(entry.root)?.takeIf { it.id == entry.metadata.id } ?: return@withLock
+            bookRepository.saveMetadata(entry.root, metadata.copy(profileId = profileId))
+        }
     }
 
-    override suspend fun changeSort(sortOption: BookSortOption) {
-        settingsRepository.update { it.copy(sortOption = sortOption) }
-    }
-
-    override suspend fun changeShowReading(showReading: Boolean) {
-        settingsRepository.update { it.copy(showReading = showReading) }
-    }
-
-    override suspend fun changeHideCollapsedShelfThumbnails(hide: Boolean) {
-        settingsRepository.update { it.copy(hideCollapsedShelfThumbnails = hide) }
-    }
-
-    override suspend fun changeCoverMode(coverMode: BookshelfCoverMode) {
-        settingsRepository.update { it.copy(coverMode = coverMode) }
-    }
-
-    override suspend fun rebuildLookupQuery() {
-        dictionaryRepository.rebuildLookupQuery()
-    }
+    override suspend fun updateViewSettings(transform: (BookshelfSettings) -> BookshelfSettings) =
+        settingsRepository.update(transform)
 
     override suspend fun syncBook(
         entry: BookEntry,
@@ -353,26 +385,23 @@ internal class AndroidBookshelfRepository @Inject constructor(
         )
     }
 
-    private suspend fun saveMetadata(root: File, parsedBook: EpubBook, previous: BookMetadata?, epub: String) {
-        val metadata = BookMetadata(
-            id = previous?.id?.takeIf { it.isUuidString() } ?: UUID.randomUUID().toString(),
+    private suspend fun importedMetadata(root: File, parsedBook: EpubBook, previous: BookMetadata?, epub: String) =
+        BookMetadata(
+            id = previous?.id ?: UUID.randomUUID().toString(),
             title = parsedBook.title,
-            cover = bookRepository.metadataCoverPath(root, parsedBook),
+            cover = bookRepository.metadataCoverPath(root, parsedBook) ?: previous?.takeIf { it.epubRemoved }?.cover,
             folder = root.name,
             lastAccess = bookRepository.currentAppleReferenceDateSeconds(),
             renamedTitle = previous?.renamedTitle,
+            seriesMembershipId = previous?.seriesMembershipKey,
+            seriesVolumeOverride = previous?.seriesVolumeOverride,
+            completed = previous?.completed,
             epub = epub,
             profileId = previous?.profileId,
             bookLanguage = previous?.bookLanguage ?: parsedBook.language,
             author = parsedBook.author?.trim(),
-            shelves = previous?.shelves,
+            epubAuthorChecked = true,
         )
-        bookRepository.saveMetadata(root, metadata)
-    }
-
-    private suspend fun saveBookInfo(root: File, parsedBook: EpubBook) {
-        bookRepository.saveBookInfo(root, parsedBook.bookInfo)
-    }
 
     private suspend fun prewarmBookCover(root: File) {
         try {
@@ -390,9 +419,9 @@ internal class AndroidBookshelfRepository @Inject constructor(
         val syncSettings = syncSettingsRepository.settings.first()
         val authStatus = driveAuthorizer.status()
         if (!shouldLoadRemoteBooks(syncSettings, authStatus)) return emptyList()
-        val localDriveNames = localEntries.mapTo(mutableSetOf()) { entry ->
-            TtuSyncRules.sanitizeTtuFilename(entry.metadata.title ?: entry.displayTitle)
-        }
+        val localDriveNames = localEntries
+            .filterNot { bookRepository.isIncompleteTtuImportDestination(it) }
+            .mapTo(mutableSetOf()) { entry -> TtuSyncRules.sanitizeTtuFilename(entry.metadata.title ?: entry.displayTitle) }
         return runCatching { loadRemoteBooksOnce(drive, localDriveNames) }
             .recoverCatching { error ->
                 if (error !is GoogleDriveApiException || !error.isStaleCacheError) throw error
@@ -437,14 +466,23 @@ internal class AndroidBookshelfRepository @Inject constructor(
         }
     }
 
-    private suspend fun readerBookId(root: File): String =
-        bookRepository.loadMetadata(root)?.id ?: root.name
-
     private fun releasePersistedSasayakiAudioUri(uriString: String) {
         contentResolver.releasePersistableUriPermission(
-            Uri.parse(uriString),
+            uriString.toUri(),
             Intent.FLAG_GRANT_READ_URI_PERMISSION,
         )
+    }
+}
+
+internal suspend fun SyncStorage.finishRemoteImport(book: BookEntry, loadSidecars: suspend () -> Unit) {
+    try {
+        // The shelf reloads immediately on success, after all sidecars are ready.
+        handleBookImport(book.metadata, book.root, publishToBookshelf = false)
+        loadSidecars()
+    } catch (error: Exception) {
+        // The converter has already published the book even if a later fetch fails.
+        notifyBooksChanged()
+        throw error
     }
 }
 
@@ -517,11 +555,13 @@ internal suspend fun loadRemoteBooksOnce(
     }.sortedWith(compareByIosLikeTitle { it.title })
 }
 
-internal fun List<RemoteBookEntry>.sortedRemoteBooks(sortOption: BookSortOption): List<RemoteBookEntry> =
-    when (sortOption) {
-        BookSortOption.Recent -> sortedByDescending { it.lastAccessMillis ?: Long.MIN_VALUE }
-        BookSortOption.Title -> sortedWith(compareByIosLikeTitle { it.title })
+internal fun List<RemoteBookEntry>.sortedRemoteBooks(sortOption: BookSortOption, sortReversed: Boolean): List<RemoteBookEntry> {
+    val order = when (sortOption) {
+        BookSortOption.Recent -> compareByDescending<RemoteBookEntry> { it.lastAccessMillis ?: Long.MIN_VALUE }
+        BookSortOption.Title -> compareByIosLikeTitle<RemoteBookEntry> { it.title }
     }
+    return sortedWith(if (sortReversed) order.reversed() else order)
+}
 
 private fun <T> compareByIosLikeTitle(selector: (T) -> String): Comparator<T> {
     val collator = Collator.getInstance(Locale.getDefault()).apply {
@@ -618,13 +658,19 @@ private fun moe.antimony.hoshi.features.sync.DriveFile.withIosThumbnailSize(): m
 internal suspend fun loadBookshelfBookSnapshot(
     entry: BookEntry,
     bookRepository: BookRepository,
+    canDeleteLocalCopy: (BookEntry) -> Boolean = { false },
 ): BookshelfBookSnapshot? {
     bookRepository.awaitReaderSaves(entry.root)
     return bookRepository.storageLock.withLock {
         val metadata = bookRepository.loadMetadata(entry.root) ?: return@withLock null
         if (metadata.id != entry.metadata.id) return@withLock null
         val current = entry.copy(metadata = metadata)
-        BookshelfBookSnapshot(current, bookRepository.loadReadingState(entry.root), bookRepository.coverFile(current)?.toBookCoverSource())
+        BookshelfBookSnapshot(
+            current,
+            bookRepository.readingStateWithLockedMetadata(entry.root, metadata),
+            bookRepository.coverFile(current)?.toBookCoverSource(),
+            canDeleteLocalCopy(current),
+        )
     }
 }
 
@@ -647,6 +693,7 @@ internal fun File.toBookCoverSource(): BookCoverSource =
 internal suspend fun loadBookReadingStatesById(
     entries: List<BookEntry>,
     bookRepository: BookRepository,
+    counts: BookInfoCountCache? = null,
 ): Map<String, BookReadingState> = entries.associate { entry ->
-    entry.metadata.id to bookRepository.loadReadingState(entry.root)
+    entry.metadata.id to bookRepository.loadReadingState(entry.root, counts)
 }

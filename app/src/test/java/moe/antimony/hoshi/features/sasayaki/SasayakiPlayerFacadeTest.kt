@@ -37,6 +37,7 @@ class SasayakiPlayerFacadeTest {
 
         assertTrue(controller.autoScroll)
         assertEquals(SasayakiReaderSkipButtonAction.Seconds10, controller.readerSkipButtonAction)
+        assertEquals(10, player.readerSkipSeconds)
     }
 
     @Test
@@ -45,7 +46,9 @@ class SasayakiPlayerFacadeTest {
         val player = playerFor(controller)
 
         player.setDelay(0.5)
+        player.saveDelay()
         player.setRate(1.5f)
+        player.saveRate()
         player.clearAudio()
         player.togglePlayback()
         player.pausePlayback()
@@ -65,7 +68,9 @@ class SasayakiPlayerFacadeTest {
         assertEquals(
             listOf(
                 "setDelay:0.5",
+                "saveDelay",
                 "setRate:1.5",
+                "saveRate",
                 "clearAudio",
                 "togglePlayback",
                 "pausePlayback:true",
@@ -129,6 +134,8 @@ class SasayakiPlayerFacadeTest {
     private object NoOpPlaybackRepository : SasayakiPlaybackRepository {
         override suspend fun load(): SasayakiPlaybackData? = null
 
+        override suspend fun saveVolumeGainDb(value: Int) = Unit
+
         override suspend fun save(playback: SasayakiPlaybackData) = Unit
     }
 
@@ -139,7 +146,7 @@ class SasayakiPlayerFacadeTest {
 
         override fun load(
             request: SasayakiPlaybackRuntimeLoadRequest,
-            getCurrentChapterIndex: () -> Int,
+            getCurrentChapterIndex: () -> Int?,
             onCue: (SasayakiMatch, Boolean, SasayakiCueRevealSource) -> Unit,
             onClearCue: () -> Unit,
         ): SasayakiPlaybackControllerContract {
@@ -164,10 +171,12 @@ class SasayakiPlayerFacadeTest {
         override val errorMessage = UiText.Literal("restore failed")
         override var autoScroll = false
         override var readerSkipButtonAction = SasayakiReaderSkipButtonAction.Cue
+        override val readerSkipSeconds: Int? get() = readerSkipButtonAction.seconds
         override val hasAudio = true
         override val hasMatch = true
         override val delay = 0.35
         override val rate = 1.25f
+        override val volumeGainError = null
         override val audioStorageSummary = "content URI"
         val commands = mutableListOf<String>()
         override suspend fun flushSaves() = Unit
@@ -177,8 +186,19 @@ class SasayakiPlayerFacadeTest {
             commands += "setDelay:$value"
         }
 
+        override fun saveDelay() {
+            commands += "saveDelay"
+        }
+
+        override fun setVolumeGainDb(value: Int) = Unit
+        override fun saveVolumeGain() = Unit
+
         override fun setRate(value: Float) {
             commands += "setRate:$value"
+        }
+
+        override fun saveRate() {
+            commands += "saveRate"
         }
 
         override fun importAudio(audioUri: android.net.Uri, copiedAudioFileName: String?) {

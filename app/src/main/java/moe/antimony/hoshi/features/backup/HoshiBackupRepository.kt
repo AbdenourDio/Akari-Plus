@@ -30,7 +30,10 @@ import moe.antimony.hoshi.di.FilesDir
 import moe.antimony.hoshi.di.IoDispatcher
 import moe.antimony.hoshi.epub.BookRepository
 import moe.antimony.hoshi.epub.Bookmark
+import moe.antimony.hoshi.epub.BOOKSHELF_DIRECTORY
+import moe.antimony.hoshi.epub.SERIES_LIBRARY_PATH
 import moe.antimony.hoshi.epub.STATISTICS_ARCHIVE_DIRECTORY
+import moe.antimony.hoshi.epub.readSeriesLibrary
 import moe.antimony.hoshi.epub.fitBookStorageName
 import moe.antimony.hoshi.epub.ReadingStatistics
 import moe.antimony.hoshi.epub.EpubBookParser
@@ -57,7 +60,7 @@ class HoshiBackupRepository @Inject constructor(
     constructor(filesDir: File, ioDispatcher: CoroutineDispatcher) : this(filesDir, ioDispatcher, BookRepository(filesDir, ioDispatcher))
 
     private constructor(filesDir: File, ioDispatcher: CoroutineDispatcher, books: BookRepository) : this(
-        filesDir, ioDispatcher, books, createStandaloneTtuConverter(filesDir, ioDispatcher), ProfileRepository(filesDir),
+        filesDir, ioDispatcher, books, TtuBookDataConverter(books, EpubBookParser(), filesDir, ioDispatcher), ProfileRepository(filesDir),
         SyncStorage(filesDir, books, ioDispatcher),
     )
 
@@ -165,20 +168,20 @@ class HoshiBackupRepository @Inject constructor(
         withContext(ioDispatcher) {
             val archiveFile = filesDir.resolve(".ttu-restore-${UUID.randomUUID()}.zip")
             val tempRoot = filesDir.resolve(".ttu-restore-${UUID.randomUUID()}")
+            var restoredCount = 0
             archiveFile.delete()
             tempRoot.deleteRecursively()
             tempRoot.mkdirs()
             try {
                 archiveFile.outputStream().use { output -> input.copyTo(output) }
                 unzipInto(archiveFile, tempRoot, ::remapTtuRestoreEntryName)
-                var restoredCount = 0
                 tempRoot.listFiles().orEmpty().filter(File::isDirectory).forEach { folder ->
                     val files = folder.listFiles().orEmpty()
                     val bookData = files.firstOrNull { it.isFile && it.name.startsWith("bookdata_") && it.extension == "zip" }
                         ?: return@forEach
                     val entry = ttuConverter.importBookData(bookData)
-                    syncStorage.handleBookImport(entry.metadata, entry.root)
                     restoredCount += 1
+                    syncStorage.handleBookImport(entry.metadata, entry.root, publishToBookshelf = false)
                     files.firstOrNull { it.name.startsWith("statistics_") }?.let { statsFile ->
                         val stats = backupJson.decodeFromString(ListSerializer(ReadingStatistics.serializer()), statsFile.readText())
                         bookRepository.statisticsStore.importHistory(entry.root, stats)
@@ -200,6 +203,8 @@ class HoshiBackupRepository @Inject constructor(
                 }
                 restoredCount
             } finally {
+                // Earlier books are already published if a later import or sidecar fails.
+                if (restoredCount > 0) syncStorage.notifyBooksChanged()
                 archiveFile.delete()
                 tempRoot.deleteRecursively()
             }
@@ -219,29 +224,36 @@ class HoshiBackupRepository @Inject constructor(
                 if (target == BackupTarget.Dictionaries) {
                     exportDictionariesFolder(zip)
                 } else {
-                    exportBackupTargetFolder(zip, target)
+                    exportBooksFolder(zip)
                 }
             }
         }
     }
 
-    private fun exportBackupTargetFolder(zip: ZipOutputStream, target: BackupTarget) {
-        val root = filesDir.resolve(target.folderName)
-        if (!root.isDirectory) return
-        zip.writeFolderContents(root)
+    private fun exportBooksFolder(zip: ZipOutputStream) {
+        val root = filesDir.resolve(BackupTarget.Books.folderName)
+        if (root.isDirectory) zip.writeFolderContents(root)
+        val series = filesDir.resolve(SERIES_LIBRARY_PATH)
+        if (series.isFile) {
+            // Older readers unpack this flat archive directly into Books. Keep the extra
+            // regular file clear of any actual book or sidecar, including user-named ones.
+            val entry = generateSequence("bookshelf_series.json") { "bookshelf_series-${UUID.randomUUID()}.json" }
+                .first { !root.resolve(it).exists() }
+            zip.writeText(entry, series.readText(), comment = SERIES_BACKUP_COMMENT)
+        }
     }
 
     private suspend fun exportDictionariesFolder(zip: ZipOutputStream) {
         val root = filesDir.resolve(BackupTarget.Dictionaries.folderName)
         if (root.isDirectory) {
             zip.writeFolderContents(root) { relativePath ->
-                relativePath != LegacyDictionaryConfigEntryName &&
+                relativePath != ProfileRepository.DictionaryBackupConfigFileName &&
                     relativePath != ProfileRepository.DictionaryBackupProfilesDirectoryName &&
                     !relativePath.startsWith("${ProfileRepository.DictionaryBackupProfilesDirectoryName}/")
             }
         }
         profileRepository.defaultDictionaryConfigFileForBackup()?.let { config ->
-            zip.writeFile(LegacyDictionaryConfigEntryName, config)
+            zip.writeFile(ProfileRepository.DictionaryBackupConfigFileName, config)
         }
         val profilePayload = filesDir.resolve(".dictionary-profile-backup-${UUID.randomUUID()}")
         try {
@@ -269,24 +281,36 @@ class HoshiBackupRepository @Inject constructor(
             return
         }
         withContext(ioDispatcher) {
-            val destination = filesDir.resolve(target.folderName)
             val archiveFile = filesDir.resolve(".${target.folderName.lowercase()}-restore-${UUID.randomUUID()}.hoshi")
             val tempRoot = filesDir.resolve(".${target.folderName.lowercase()}-restore-${UUID.randomUUID()}")
             archiveFile.delete()
             tempRoot.deleteRecursively()
             check(tempRoot.mkdirs()) { "Unable to create restore directory." }
             try {
+                val books = tempRoot.resolve(target.folderName).also { check(it.mkdir()) }
+                val bookshelf = tempRoot.resolve(BOOKSHELF_DIRECTORY).also { check(it.mkdir()) }
+                val restoredSeries = tempRoot.resolve(SERIES_LIBRARY_PATH)
                 archiveFile.outputStream().use { output -> input.copyTo(output) }
-                unzipInto(archiveFile, tempRoot, ::remapBooksRestoreEntryName)
-                reconcileRestoredBookMetadata(tempRoot)
-                bookRepository.storageLock.withLock {
-                    replaceDestinationWithRestoredFolder(target, tempRoot, destination)
+                unzipInto(archiveFile, books, ::remapBooksRestoreEntryName) { entry ->
+                    if (entry.comment == SERIES_BACKUP_COMMENT) {
+                        require(!entry.isDirectory && '/' !in entry.name && !restoredSeries.exists()) {
+                            "Invalid series entry in Books backup."
+                        }
+                        restoredSeries
+                    } else null
                 }
-            } catch (error: Throwable) {
-                tempRoot.deleteRecursively()
-                throw error
+                if (restoredSeries.exists()) readSeriesLibrary(tempRoot, backupJson)
+                reconcileRestoredBookMetadata(books)
+                bookRepository.storageLock.withLock {
+                    replaceDestinationsWithRestoredFolders(listOf(
+                        RestoredFolder(books, filesDir.resolve(target.folderName), "books"),
+                        RestoredFolder(bookshelf, filesDir.resolve(BOOKSHELF_DIRECTORY), "bookshelf"),
+                    ))
+                    syncStorage.notifyBooksChanged()
+                }
             } finally {
                 archiveFile.delete()
+                tempRoot.deleteRecursively()
             }
         }
     }
@@ -386,16 +410,6 @@ class HoshiBackupRepository @Inject constructor(
         }
     }
 
-    private fun replaceDestinationWithRestoredFolder(
-        target: BackupTarget,
-        restoredFolder: File,
-        destination: File,
-    ) {
-        replaceDestinationsWithRestoredFolders(
-            listOf(RestoredFolder(restoredFolder, destination, target.folderName.lowercase())),
-        )
-    }
-
     private fun replaceDestinationsWithRestoredFolders(restoredFolders: List<RestoredFolder>) {
         val replacementBackups = mutableListOf<Pair<File, File>>()
         var movingRestoredFolders = false
@@ -443,6 +457,7 @@ class HoshiBackupRepository @Inject constructor(
         archiveFile: File,
         destinationRoot: File,
         entryNameMapper: (String) -> String = { it },
+        extraFile: (ZipEntry) -> File? = { null },
     ) {
         val destinationCanonical = destinationRoot.canonicalFile
         ZipFile(archiveFile).use { zip ->
@@ -450,10 +465,11 @@ class HoshiBackupRepository @Inject constructor(
             while (entries.hasMoreElements()) {
                 val entry = entries.nextElement()
                 val entryName = entryNameMapper(entry.name)
-                val target = destinationCanonical.resolve(entryName).canonicalFile
-                require(target.path == destinationCanonical.path || target.path.startsWith(destinationCanonical.path + File.separator)) {
+                val ordinaryTarget = destinationCanonical.resolve(entryName).canonicalFile
+                require(ordinaryTarget.path == destinationCanonical.path || ordinaryTarget.path.startsWith(destinationCanonical.path + File.separator)) {
                     "Unsafe backup entry: ${entry.name}"
                 }
+                val target = extraFile(entry) ?: ordinaryTarget
                 if (entry.isDirectory) {
                     target.mkdirs()
                 } else {
@@ -518,9 +534,10 @@ class HoshiBackupRepository @Inject constructor(
             }
     }
 
-    private fun ZipOutputStream.writeText(path: String, value: String) {
+    private fun ZipOutputStream.writeText(path: String, value: String, comment: String? = null) {
         val bytes = value.toByteArray()
         val entry = ZipEntry(path)
+        entry.comment = comment
         entry.size = bytes.size.toLong()
         val crc = CRC32().apply { update(bytes) }
         entry.crc = crc.value
@@ -539,10 +556,6 @@ class HoshiBackupRepository @Inject constructor(
         val destination: File,
         val backupName: String,
     )
-
-    private companion object {
-        const val LegacyDictionaryConfigEntryName = "config.json"
-    }
 }
 
 private fun uniqueTtuBackupFolderName(
@@ -617,6 +630,8 @@ internal fun remapTtuRestoreEntryName(entryName: String): String {
     return mapped + if (isDirectory) "/" else ""
 }
 
+private const val SERIES_BACKUP_COMMENT = "moe.antimony.hoshi.bookshelf.series.v1"
+
 private val backupJson = Json {
     ignoreUnknownKeys = true
     encodeDefaults = true
@@ -653,14 +668,6 @@ fun ttuBookDataBackupFileName(
         .withZone(zoneId)
         .format(now)
     return "hoshi_ttu_export_$timestamp.zip"
-}
-
-private fun createStandaloneTtuConverter(
-    filesDir: File,
-    ioDispatcher: CoroutineDispatcher,
-): TtuBookDataConverter {
-    val repository = BookRepository(filesDir)
-    return TtuBookDataConverter(repository, EpubBookParser(), filesDir, ioDispatcher)
 }
 
 internal fun remapBooksRestoreEntryName(entryName: String): String {

@@ -1,18 +1,11 @@
 package moe.antimony.hoshi.features.sasayaki
 
-import moe.antimony.hoshi.ui.theme.hoshiContainerOutline
-import moe.antimony.hoshi.ui.theme.LocalHoshiEInkMode
-import moe.antimony.hoshi.ui.theme.hoshiContainerBorder
-import moe.antimony.hoshi.ui.theme.hoshiSurfaces
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,38 +13,26 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import moe.antimony.hoshi.ui.HoshiButton as Button
-import moe.antimony.hoshi.ui.HoshiDropdownMenu as DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,40 +41,53 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.io.File
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import moe.antimony.hoshi.ui.HoshiIcons
 import moe.antimony.hoshi.R
 import moe.antimony.hoshi.epub.SasayakiMatchData
 import moe.antimony.hoshi.epub.SasayakiPlaybackData
-import moe.antimony.hoshi.features.reader.ReaderSheetSwitchRow
-import moe.antimony.hoshi.features.reader.ReaderSheetCard
-import moe.antimony.hoshi.features.reader.ReaderSheetTabs
-import moe.antimony.hoshi.features.reader.ReaderSheetSliderRow
+import moe.antimony.hoshi.epub.SasayakiVolumeGainRange
+import moe.antimony.hoshi.features.reader.ReaderAudioPanelLayout
+import moe.antimony.hoshi.features.reader.ReaderAudioPlayerCard
+import moe.antimony.hoshi.features.reader.ReaderChapterListRow
+import moe.antimony.hoshi.features.reader.ReaderAudioTransport
 import moe.antimony.hoshi.features.reader.ReaderBottomPanel
 import moe.antimony.hoshi.features.reader.ReaderColorPickerDialog
 import moe.antimony.hoshi.features.reader.ReaderColorSettingRow
-import moe.antimony.hoshi.features.reader.readerSheetDensityMetrics
-import moe.antimony.hoshi.features.reader.readerSheetStyle
+import moe.antimony.hoshi.features.reader.ReaderSheetCard
+import moe.antimony.hoshi.features.reader.ReaderSheetErrorMessage
+import moe.antimony.hoshi.features.reader.ReaderSheetSliderRow
+import moe.antimony.hoshi.features.reader.ReaderAudioSettingsGroup
+import moe.antimony.hoshi.features.reader.ReaderSheetTabPager
+import moe.antimony.hoshi.features.reader.rememberReaderSheetPager
 import moe.antimony.hoshi.importing.ImportFileType
 import moe.antimony.hoshi.importing.OpenDocumentContent
 import moe.antimony.hoshi.importing.localizedImportMessage
 import moe.antimony.hoshi.importing.validateImportFile
 import moe.antimony.hoshi.ui.HoshiBlockingProgressOverlay
+import moe.antimony.hoshi.ui.HoshiButton as Button
 import moe.antimony.hoshi.ui.asString
 import moe.antimony.hoshi.ui.rememberInitiallyCenteredLazyListState
+import moe.antimony.hoshi.ui.theme.hoshiContainerBorder
+import moe.antimony.hoshi.ui.theme.hoshiContainerOutline
+import moe.antimony.hoshi.ui.theme.hoshiSurfaces
+import moe.antimony.hoshi.features.settings.SettingsMenuRow
+import moe.antimony.hoshi.features.settings.SettingsPageMargin
+import moe.antimony.hoshi.features.settings.SettingsSwitchRow
+import moe.antimony.hoshi.features.settings.settingsItems
 
 internal val SasayakiSpeedSliderRange = 0.5f..3.0f
 internal const val SasayakiSpeedSliderSteps = 49
@@ -123,13 +117,14 @@ internal fun SasayakiSheet(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val sheetStyle = readerSheetStyle()
     var subtitleMatching by remember { mutableStateOf(false) }
     var isImporting by remember { mutableStateOf(false) }
     var importError by remember { mutableStateOf<String?>(null) }
-    var skipActionMenuExpanded by remember { mutableStateOf(false) }
     var colorDialogRow by remember { mutableStateOf<SasayakiColorRow?>(null) }
-    val currentChapter = SasayakiAudiobookChapters.currentChapterAt(audiobookInfo.chapters, player.currentTime)
+    val chapters = audiobookInfo.chapters
+    val currentChapter by remember(player, chapters) {
+        derivedStateOf { SasayakiAudiobookChapters.currentChapterAt(chapters, player.currentTime) }
+    }
     val importFailedMessage = stringResource(R.string.sasayaki_import_audiobook_failed)
     val importer = rememberLauncherForActivityResult(OpenDocumentContent()) { uri ->
         if (uri == null || isImporting || transcriptionState.controlsLocked || subtitleMatching) return@rememberLauncherForActivityResult
@@ -171,12 +166,8 @@ internal fun SasayakiSheet(
     }
 
     ReaderBottomPanel(
-        sheetStyle = sheetStyle,
-        onDismiss = {
-            if (!isImporting) {
-                onDismiss()
-            }
-        },
+        onDismiss = onDismiss,
+        dismissEnabled = !isImporting,
         modifier = modifier,
     ) {
         Box(
@@ -184,74 +175,74 @@ internal fun SasayakiSheet(
                 .fillMaxWidth()
                 .weight(1f),
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                if (sasayakiShouldShowPlaybackHeader(player.hasAudio)) {
+            val tabs = SasayakiSheetTab.entries
+            val pager = rememberReaderSheetPager(tabs, selectedTab, onSelectedTabChange)
+            val showPlayer = sasayakiShouldShowPlaybackHeader(player.hasAudio)
+            ReaderAudioPanelLayout(modifier = Modifier.fillMaxSize(), player = if (showPlayer) {
+                {
                     SasayakiPlaybackHeader(
                         player = player,
                         bookTitle = bookTitle,
                         bookCoverFile = bookCoverFile,
                         audiobookInfo = audiobookInfo,
                         currentChapter = currentChapter,
-                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
                     )
                 }
-                SasayakiSheetTabs(
-                    selectedTab = selectedTab,
-                    onSelectedTabChange = onSelectedTabChange,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
-                )
-                when (selectedTab) {
-                    SasayakiSheetTab.Resources -> SasayakiResourcesTab(
-                        bookTitle = bookTitle,
-                        subtitleExportViewModel = subtitleExportViewModel,
-                        player = player,
-                        settings = settings,
-                        subtitleMatchData = subtitleMatchData,
-                        matchDependencies = matchDependencies,
-                        importError = importError,
-                        isImporting = isImporting,
-                        transcriptionState = transcriptionState,
-                        subtitleMatching = subtitleMatching,
-                        onMatchModeChange = transcriptionViewModel::selectMode,
-                        onSubtitleMatchingChange = { subtitleMatching = it },
-                        onStartTranscription = { transcriptionViewModel.start(settings.transcriptionPreset) },
-                        onPauseTranscription = transcriptionViewModel::pause,
-                        onConfirmDownload = transcriptionViewModel::confirmDownload,
-                        onRequestClearTranscription = transcriptionViewModel::requestClear,
-                        onDismissClearTranscription = transcriptionViewModel::dismissClear,
-                        onConfirmClearTranscription = transcriptionViewModel::confirmClear,
-                        onAudioAction = {
-                            if (player.hasAudio) {
-                                player.clearAudio()
-                            } else {
-                                importer.launch(ImportFileType.SasayakiAudiobook.mimeTypes)
-                            }
-                        },
-                        onSettingsChange = onSettingsChange,
-                        onSubtitleMatchUpdated = onSubtitleMatchUpdated,
-                        modifier = Modifier.weight(1f),
-                    )
-                    SasayakiSheetTab.Chapters -> SasayakiChaptersTab(
-                        chapters = audiobookInfo.chapters,
-                        currentChapter = currentChapter,
-                        onChapterJump = { chapter -> player.seekTo(chapter.startSeconds) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    SasayakiSheetTab.Settings -> SasayakiSettingsTab(
-                        player = player,
-                        settings = settings,
-                        skipActionMenuExpanded = skipActionMenuExpanded,
-                        onSkipActionMenuExpandedChange = { skipActionMenuExpanded = it },
-                        onSettingsChange = onSettingsChange,
-                        onColorRowClick = { colorDialogRow = it },
-                        modifier = Modifier.weight(1f),
-                    )
+            } else null) {
+                ReaderSheetTabPager(
+                    tabs, pager, { it.labelRes }, Modifier.padding(start = SettingsPageMargin, end = SettingsPageMargin, bottom = 10.dp),
+                ) { tab ->
+                    when (tab) {
+                        SasayakiSheetTab.Resources -> SasayakiResourcesTab(
+                            active = pager.settledPage == tab.ordinal,
+                            bookTitle = bookTitle,
+                            subtitleExportViewModel = subtitleExportViewModel,
+                            player = player,
+                            settings = settings,
+                            subtitleMatchData = subtitleMatchData,
+                            matchDependencies = matchDependencies,
+                            importError = importError,
+                            isImporting = isImporting,
+                            transcriptionState = transcriptionState,
+                            subtitleMatching = subtitleMatching,
+                            onMatchModeChange = transcriptionViewModel::selectMode,
+                            onSubtitleMatchingChange = { subtitleMatching = it },
+                            onStartTranscription = { transcriptionViewModel.start(settings.transcriptionPreset) },
+                            onPauseTranscription = transcriptionViewModel::pause,
+                            onConfirmDownload = transcriptionViewModel::confirmDownload,
+                            onRequestClearTranscription = transcriptionViewModel::requestClear,
+                            onDismissClearTranscription = transcriptionViewModel::dismissClear,
+                            onConfirmClearTranscription = transcriptionViewModel::confirmClear,
+                            onAudioAction = {
+                                if (player.hasAudio) {
+                                    player.clearAudio()
+                                } else {
+                                    importer.launch(ImportFileType.SasayakiAudiobook.mimeTypes)
+                                }
+                            },
+                            onSettingsChange = onSettingsChange,
+                            onSubtitleMatchUpdated = onSubtitleMatchUpdated,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        SasayakiSheetTab.Chapters -> SasayakiChaptersTab(
+                            chapters = audiobookInfo.chapters,
+                            currentChapter = currentChapter,
+                            onChapterJump = { chapter -> player.seekTo(chapter.startSeconds) },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        SasayakiSheetTab.Settings -> SasayakiSettingsTab(
+                            player = player,
+                            settings = settings,
+                            onSettingsChange = onSettingsChange,
+                            onColorRowClick = { colorDialogRow = it },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             }
             if (isImporting) {
                 HoshiBlockingProgressOverlay(
                     message = stringResource(R.string.sasayaki_importing_audio),
-                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }
@@ -277,7 +268,6 @@ private fun SasayakiPlaybackHeader(
     bookCoverFile: File?,
     audiobookInfo: SasayakiAudiobookInfo,
     currentChapter: SasayakiAudiobookChapter?,
-    modifier: Modifier = Modifier,
 ) {
     val headerInfo = sasayakiPlaybackHeaderInfo(
         playback = player.playback,
@@ -285,7 +275,7 @@ private fun SasayakiPlaybackHeader(
         fallbackBookTitle = bookTitle,
         currentChapter = currentChapter,
     )
-    Column(modifier = modifier.fillMaxWidth()) {
+    ReaderAudioPlayerCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -298,15 +288,14 @@ private fun SasayakiPlaybackHeader(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = headerInfo.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 headerInfo.artist?.let { artist ->
                     Text(
                         text = artist,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -316,7 +305,6 @@ private fun SasayakiPlaybackHeader(
                 headerInfo.chapterTitle?.let { chapterTitle ->
                     Text(
                         text = chapterTitle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -329,9 +317,26 @@ private fun SasayakiPlaybackHeader(
             player = player,
             inspectedDurationSeconds = audiobookInfo.durationSeconds,
         )
+        Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
+            val skipSeconds = player.readerSkipSeconds
+            ReaderAudioTransport(
+                playing = player.isPlaying,
+                skipSeconds = skipSeconds,
+                previousLabel = stringResource(if (skipSeconds == null) R.string.sasayaki_previous_cue else R.string.sasayaki_rewind),
+                toggleLabel = stringResource(if (player.isPlaying) R.string.sasayaki_pause else R.string.sasayaki_play),
+                nextLabel = stringResource(if (skipSeconds == null) R.string.sasayaki_next_cue else R.string.sasayaki_fast_forward),
+                previousEnabled = player.hasAudio,
+                toggleEnabled = player.hasAudio,
+                nextEnabled = player.hasAudio,
+                onPrevious = player::previousCue,
+                onToggle = player::togglePlayback,
+                onNext = player::nextCue,
+            )
+        }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SasayakiAudiobookCover(
     metadata: SasayakiAudiobookMetadata,
@@ -343,13 +348,11 @@ private fun SasayakiAudiobookCover(
             width = SasayakiAudiobookCoverWidthDp.dp,
             height = SasayakiAudiobookCoverHeightDp.dp,
         )
-        .clip(RoundedCornerShape(8.dp))
+    val shape = if (coverBitmap == null) MaterialShapes.Cookie9Sided.toShape() else MaterialTheme.shapes.medium
     Box(
-        modifier = if (coverBitmap == null) {
-            frameModifier.background(MaterialTheme.colorScheme.surfaceVariant)
-        } else {
-            frameModifier
-        },
+        modifier = frameModifier.clip(shape)
+            .background(hoshiSurfaces.group)
+            .hoshiContainerOutline(shape),
         contentAlignment = Alignment.Center,
     ) {
         if (coverBitmap != null) {
@@ -363,7 +366,8 @@ private fun SasayakiAudiobookCover(
             Icon(
                 imageVector = Icons.Rounded.Album,
                 contentDescription = stringResource(R.string.sasayaki_audiobook_cover),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(32.dp),
+                tint = hoshiSurfaces.content,
             )
         }
     }
@@ -397,108 +401,43 @@ private fun SasayakiPlaybackProgress(
     )
     val canSeek = player.hasAudio && duration > 0.0
     val rangeEnd = duration.toFloat().coerceAtLeast(1f)
-    var isScrubbing by remember { mutableStateOf(false) }
-    var sliderValue by remember { mutableFloatStateOf(0f) }
+    val sliderState = remember(player, rangeEnd) { SliderState(trackRange = 0f..rangeEnd) }
+    var isScrubbing by remember(sliderState) { mutableStateOf(false) }
     val currentTime = player.currentTime
         .nonNegativeFiniteSeconds()
         .coerceAtMost(duration.takeIf { it > 0.0 } ?: Double.MAX_VALUE)
 
-    LaunchedEffect(currentTime, rangeEnd, isScrubbing) {
-        if (!isScrubbing) {
-            sliderValue = currentTime.toFloat().coerceIn(0f, rangeEnd)
-        }
-    }
+    if (!isScrubbing) sliderState.value = currentTime.toFloat()
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp),
-    ) {
-        Slider(
-            value = sliderValue.coerceIn(0f, rangeEnd),
-            enabled = canSeek,
-            onValueChange = { value ->
-                isScrubbing = true
-                sliderValue = value.coerceIn(0f, rangeEnd)
-            },
-            onValueChangeFinished = {
-                if (canSeek) {
-                    player.seekTo(sliderValue.toDouble())
-                }
-                isScrubbing = false
-            },
-            valueRange = 0f..rangeEnd,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = formatDuration(if (isScrubbing) sliderValue.toDouble() else currentTime),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                modifier = Modifier.weight(1f),
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(
-                    enabled = player.hasAudio,
-                    onClick = player::previousCue,
-                ) {
-                    Icon(Icons.Rounded.FastRewind, contentDescription = stringResource(R.string.sasayaki_previous_cue))
-                }
-                IconButton(
-                    enabled = player.hasAudio,
-                    onClick = player::togglePlayback,
-                ) {
-                    Icon(
-                        if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (player.isPlaying) {
-                            stringResource(R.string.sasayaki_pause)
-                        } else {
-                            stringResource(R.string.sasayaki_play)
-                        },
-                    )
-                }
-                IconButton(
-                    enabled = player.hasAudio,
-                    onClick = player::nextCue,
-                ) {
-                    Icon(Icons.Rounded.FastForward, contentDescription = stringResource(R.string.sasayaki_next_cue))
-                }
-            }
-            Text(
-                text = formatDuration(duration),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                textAlign = TextAlign.End,
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun SasayakiSheetTabs(
-    selectedTab: SasayakiSheetTab,
-    onSelectedTabChange: (SasayakiSheetTab) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    ReaderSheetTabs(
-        labels = SasayakiSheetTab.entries.map { stringResource(it.labelRes) },
-        selectedIndex = selectedTab.ordinal,
-        onSelected = { onSelectedTabChange(SasayakiSheetTab.entries[it]) },
-        modifier = modifier,
+    SasayakiTimelineSlider(
+        state = sliderState,
+        enabled = canSeek,
+        showWave = canSeek && player.isPlaying && !sliderState.isDragging && !isScrubbing,
+        onValueChange = { value ->
+            isScrubbing = true
+            sliderState.value = value
+        },
+        onValueChangeFinished = {
+            if (canSeek) player.seekTo(sliderState.value.toDouble())
+            isScrubbing = false
+        },
     )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = formatDuration(if (isScrubbing) sliderState.value.toDouble() else currentTime),
+            style = MaterialTheme.typography.labelLarge,
+        )
+        Text(text = formatDuration(duration), style = MaterialTheme.typography.labelLarge)
+    }
 }
 
 @Composable
 private fun SasayakiResourcesTab(
+    active: Boolean,
     bookTitle: String,
     subtitleExportViewModel: SasayakiSubtitleExportViewModel,
     player: SasayakiPlayer,
@@ -568,7 +507,7 @@ private fun SasayakiResourcesTab(
             selected = transcriptionState.mode,
             enabled = !isImporting && !subtitleMatching && !transcriptionState.controlsLocked,
             onSelected = onMatchModeChange,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = SettingsPageMargin, vertical = 8.dp),
         )
         when (transcriptionState.mode) {
             SasayakiMatchMode.Subtitles -> SasayakiSubtitleMatchSection(
@@ -578,6 +517,7 @@ private fun SasayakiResourcesTab(
                 onMatchingChange = onSubtitleMatchingChange,
             )
             SasayakiMatchMode.Transcription -> SasayakiTranscriptionSection(
+                showDialogs = active,
                 state = transcriptionState,
                 preset = settings.transcriptionPreset,
                 onPresetChange = { onSettingsChange { current -> current.copy(transcriptionPreset = it) } },
@@ -602,58 +542,66 @@ private fun SasayakiAudiobookResourceCard(
     onSettingsChange: (SasayakiSettingsUpdate) -> Unit,
     onAction: () -> Unit,
 ) {
-    SasayakiResourceCard {
+    ReaderSheetCard(verticalPadding = 10.dp, horizontalPadding = 0.dp) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.sasayaki_audiobook_resource),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = player.playback.audioStorageSummaryText(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-            Button(
-                enabled = enabled && !isImporting,
-                onClick = onAction,
+            Surface(
+                modifier = Modifier.size(40.dp),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                border = hoshiContainerBorder(),
             ) {
-                Text(
-                    if (player.hasAudio) {
-                        stringResource(R.string.sasayaki_remove_audio)
-                    } else if (isImporting) {
-                        stringResource(R.string.reader_appearance_importing)
-                    } else {
-                        stringResource(R.string.action_open)
-                    },
-                )
+                Box(contentAlignment = Alignment.Center) { Icon(HoshiIcons.Audiobook, null) }
+            }
+            Text(
+                text = stringResource(R.string.sasayaki_audiobook_resource),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            val actionLabel = when {
+                player.hasAudio -> R.string.action_remove
+                isImporting -> R.string.reader_appearance_importing
+                else -> R.string.action_open
+            }
+            if (player.hasAudio) {
+                TextButton(enabled = enabled && !isImporting, onClick = onAction) {
+                    Text(stringResource(actionLabel))
+                }
+            } else {
+                Button(enabled = enabled && !isImporting, onClick = onAction) {
+                    Text(stringResource(actionLabel))
+                }
             }
         }
-        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.sasayaki_copy_audiobook_to_storage),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(
-                checked = settings.copyAudiobookToPrivateStorage,
-                enabled = enabled && !isImporting,
-                onCheckedChange = { onSettingsChange { current -> current.copy(copyAudiobookToPrivateStorage = it) } },
-            )
-        }
+        Text(
+            text = player.playback.audioStorageSummaryText(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = hoshiSurfaces.muted,
+            modifier = Modifier.padding(horizontal = SettingsPageMargin, vertical = 6.dp),
+        )
     }
+    ReaderAudioSettingsGroup {
+        SasayakiStorageSwitch(settings, onSettingsChange, enabled = enabled && !isImporting)
+    }
+}
+
+@Composable
+internal fun SasayakiStorageSwitch(
+    settings: SasayakiSettings,
+    onSettingsChange: (SasayakiSettingsUpdate) -> Unit,
+    enabled: Boolean = true,
+) {
+    SettingsSwitchRow(
+        label = stringResource(R.string.sasayaki_copy_audiobook_to_storage),
+        supportingText = stringResource(R.string.sasayaki_copy_audiobook_to_storage_help),
+        checked = settings.copyAudiobookToPrivateStorage,
+        enabled = enabled,
+        onCheckedChange = { onSettingsChange { current -> current.copy(copyAudiobookToPrivateStorage = it) } },
+    )
 }
 
 @Composable
@@ -668,7 +616,7 @@ private fun SasayakiChaptersTab(
             modifier = modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 18.dp),
+                .padding(horizontal = SettingsPageMargin, vertical = 18.dp),
         ) {
             Text(
                 text = stringResource(R.string.sasayaki_no_chapters),
@@ -678,8 +626,9 @@ private fun SasayakiChaptersTab(
         }
         return
     }
+    val currentIndex = remember(chapters, currentChapter) { sasayakiCurrentChapterListIndex(chapters, currentChapter) }
     val centeredListState = rememberInitiallyCenteredLazyListState(
-        targetIndex = sasayakiCurrentChapterListIndex(chapters, currentChapter),
+        targetIndex = currentIndex,
         itemCount = chapters.size,
     )
     LazyColumn(
@@ -688,12 +637,16 @@ private fun SasayakiChaptersTab(
         modifier = modifier
             .fillMaxWidth()
             .alpha(if (centeredListState.contentVisible) 1f else 0f),
-        contentPadding = PaddingValues(bottom = 28.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 28.dp),
     ) {
-        items(chapters, key = { chapter -> chapter.index }) { chapter ->
-            SasayakiChapterRow(
-                chapter = chapter,
-                selected = chapter.index == currentChapter?.index,
+        settingsItems(chapters.size, key = { chapters[it].index }, highlightedIndex = currentIndex) { index, shapes ->
+            val chapter = chapters[index]
+            val info = remember(chapter) { sasayakiChapterRowInfo(chapter) }
+            ReaderChapterListRow(
+                title = info.title ?: stringResource(R.string.sasayaki_unknown_chapter),
+                positionText = remember(info.startSeconds) { formatSasayakiChapterRowTime(info.startSeconds) },
+                isCurrent = index == currentIndex,
+                shapes = shapes,
                 onClick = { onChapterJump(chapter) },
             )
         }
@@ -708,71 +661,9 @@ internal fun sasayakiCurrentChapterListIndex(
 }
 
 @Composable
-private fun SasayakiChapterRow(
-    chapter: SasayakiAudiobookChapter,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val rowInfo = sasayakiChapterRowInfo(chapter)
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 2.dp),
-        shape = RoundedCornerShape(8.dp),
-        color = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
-        } else {
-            Color.Transparent
-        },
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = rowInfo.title ?: stringResource(R.string.sasayaki_unknown_chapter),
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.onSecondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (selected) {
-                    Text(
-                        text = stringResource(R.string.sasayaki_current_chapter),
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
-            Text(
-                text = formatSasayakiChapterRowTime(rowInfo.startSeconds),
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onSecondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                textAlign = TextAlign.End,
-            )
-        }
-    }
-}
-
-@Composable
 private fun SasayakiSettingsTab(
     player: SasayakiPlayer,
     settings: SasayakiSettings,
-    skipActionMenuExpanded: Boolean,
-    onSkipActionMenuExpandedChange: (Boolean) -> Unit,
     onSettingsChange: (SasayakiSettingsUpdate) -> Unit,
     onColorRowClick: (SasayakiColorRow) -> Unit,
     modifier: Modifier = Modifier,
@@ -783,27 +674,46 @@ private fun SasayakiSettingsTab(
             .verticalScroll(rememberScrollState())
             .padding(bottom = 28.dp),
     ) {
-        ReaderSheetSliderRow(
-            label = stringResource(R.string.sasayaki_delay),
-            valueText = String.format(Locale.US, "%+.2fs", player.delay),
-            value = player.delay.toFloat(),
-            range = -4f..4f,
-            steps = 159,
-            onValueChange = { player.setDelay(it.toDouble()) },
-        )
-        ReaderSheetSliderRow(
-            label = stringResource(R.string.sasayaki_speed),
-            valueText = String.format(Locale.US, "%.2fx", player.rate),
-            value = player.rate,
-            range = SasayakiSpeedSliderRange,
-            steps = SasayakiSpeedSliderSteps,
-            onValueChange = { player.setRate(it) },
-        )
+        ReaderAudioSettingsGroup(stringResource(R.string.sasayaki_audiobook_resource)) {
+            ReaderSheetSliderRow(
+                label = stringResource(R.string.sasayaki_delay),
+                valueText = String.format(Locale.US, "%+.2fs", player.delay),
+                value = player.delay.toFloat(),
+                range = -4f..4f,
+                steps = 159,
+                onValueChange = { player.setDelay(it.toDouble()) },
+                onValueChangeFinished = player::saveDelay,
+            )
+            ReaderSheetSliderRow(
+                label = stringResource(R.string.sasayaki_speed),
+                valueText = String.format(Locale.US, "%.2fx", player.rate),
+                value = player.rate,
+                range = SasayakiSpeedSliderRange,
+                steps = SasayakiSpeedSliderSteps,
+                onValueChange = { player.setRate(it) },
+                onValueChangeFinished = player::saveRate,
+            )
+            if (player.hasAudio) {
+                val gain = player.playback.volumeGainDb
+                ReaderSheetSliderRow(
+                    label = stringResource(R.string.sasayaki_volume_gain),
+                    valueText = if (gain == 0) {
+                        stringResource(R.string.sasayaki_volume_gain_zero)
+                    } else {
+                        stringResource(R.string.audio_decibels_signed, gain)
+                    },
+                    value = gain.toFloat(),
+                    range = SasayakiVolumeGainRange.first.toFloat()..SasayakiVolumeGainRange.last.toFloat(),
+                    steps = SasayakiVolumeGainRange.last - SasayakiVolumeGainRange.first - 1,
+                    onValueChange = { player.setVolumeGainDb(it.roundToInt()) },
+                    onValueChangeFinished = player::saveVolumeGain,
+                )
+                player.volumeGainError?.let { SasayakiErrorMessage(message = it.asString()) }
+            }
+        }
         SharedReaderPlaybackSettings(
             settings, onSettingsChange, onColorRowClick,
             includeAudiobookControls = true,
-            skipActionMenuExpanded = skipActionMenuExpanded,
-            onSkipActionMenuExpandedChange = onSkipActionMenuExpandedChange,
         )
     }
 }
@@ -815,104 +725,84 @@ internal fun SharedReaderPlaybackSettings(
     onSettingsChange: (SasayakiSettingsUpdate) -> Unit,
     onColorRowClick: (SasayakiColorRow) -> Unit,
     includeAudiobookControls: Boolean = false,
-    skipActionMenuExpanded: Boolean = false,
-    onSkipActionMenuExpandedChange: (Boolean) -> Unit = {},
 ) {
-    HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
-    Text(
-        text = stringResource(R.string.sasayaki_reader_controls),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-    )
-    ReaderSheetSwitchRow(
-        label = stringResource(R.string.sasayaki_show_bottom_playback_controls),
-        checked = settings.showReaderBottomPlaybackControls,
-        onCheckedChange = { onSettingsChange { current -> current.copy(showReaderBottomPlaybackControls = it) } },
-    )
-    if (settings.showReaderBottomPlaybackControls) {
-        ReaderSheetSwitchRow(
-            label = stringResource(R.string.sasayaki_reverse_vertical_skip_buttons),
-            checked = settings.reverseVerticalReaderSkipButtons,
-            onCheckedChange = { onSettingsChange { current -> current.copy(reverseVerticalReaderSkipButtons = it) } },
+    ReaderAudioSettingsGroup(stringResource(R.string.sasayaki_reader_controls)) {
+        SettingsSwitchRow(
+            label = stringResource(R.string.sasayaki_show_bottom_playback_controls),
+            supportingText = stringResource(R.string.sasayaki_show_bottom_playback_controls_help),
+            checked = settings.showReaderBottomPlaybackControls,
+            onCheckedChange = { onSettingsChange { current -> current.copy(showReaderBottomPlaybackControls = it) } },
         )
-        ReaderSheetSwitchRow(
-            label = stringResource(R.string.reader_show_restart_sentence_button),
-            checked = settings.showReaderRestartSentenceButton,
-            onCheckedChange = { onSettingsChange { current -> current.copy(showReaderRestartSentenceButton = it) } },
-        )
-    }
-    if (includeAudiobookControls) {
-        SasayakiSettingsActionRow(
-            label = stringResource(R.string.sasayaki_skip_action),
-            selected = settings.readerSkipButtonAction,
-            expanded = skipActionMenuExpanded,
-            onExpandedChange = onSkipActionMenuExpandedChange,
-            onSelected = { action ->
-                onSkipActionMenuExpandedChange(false)
+        if (settings.showReaderBottomPlaybackControls) {
+            SettingsSwitchRow(
+                label = stringResource(R.string.sasayaki_reverse_vertical_skip_buttons),
+                supportingText = stringResource(R.string.sasayaki_reverse_vertical_skip_buttons_help),
+                checked = settings.reverseVerticalReaderSkipButtons,
+                onCheckedChange = { onSettingsChange { current -> current.copy(reverseVerticalReaderSkipButtons = it) } },
+            )
+            SettingsSwitchRow(
+                label = stringResource(R.string.reader_show_restart_sentence_button),
+                supportingText = stringResource(R.string.reader_show_restart_sentence_button_help),
+                checked = settings.showReaderRestartSentenceButton,
+                onCheckedChange = { onSettingsChange { current -> current.copy(showReaderRestartSentenceButton = it) } },
+            )
+        }
+        if (includeAudiobookControls) {
+            SettingsMenuRow(
+                label = stringResource(R.string.sasayaki_skip_action),
+                value = settings.readerSkipButtonAction.labelText(),
+                options = SasayakiReaderSkipButtonAction.entries,
+                isSelected = { it == settings.readerSkipButtonAction },
+                itemLabel = { it.labelText() },
+            ) { action ->
                 onSettingsChange { current -> current.copy(readerSkipButtonAction = action) }
-            },
+            }
+        }
+    }
+    ReaderAudioSettingsGroup(stringResource(R.string.sasayaki_playback)) {
+        SettingsSwitchRow(
+            label = stringResource(R.string.sasayaki_auto_scroll),
+            checked = settings.autoScroll,
+            onCheckedChange = { onSettingsChange { current -> current.copy(autoScroll = it) } },
+        )
+        ReaderSheetSliderRow(
+            label = stringResource(R.string.sasayaki_image_hold),
+            supportingText = stringResource(R.string.sasayaki_image_hold_help),
+            valueText = sasayakiImageHoldText(settings.imageHoldSeconds),
+            value = normalizeSasayakiImageHoldSeconds(settings.imageHoldSeconds),
+            range = SasayakiImageHoldMinSeconds..SasayakiImageHoldMaxSeconds,
+            steps = SasayakiImageHoldSliderSteps,
+            onValueChange = { onSettingsChange { current ->
+                current.copy(imageHoldSeconds = normalizeSasayakiImageHoldSeconds(it))
+            } },
+        )
+        SettingsSwitchRow(
+            label = stringResource(R.string.sasayaki_auto_pause_on_lookup),
+            checked = settings.autoPause,
+            onCheckedChange = { onSettingsChange { current -> current.copy(autoPause = it) } },
         )
     }
-    HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
-    Text(
-        text = stringResource(R.string.sasayaki_playback),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-    )
-    ReaderSheetSwitchRow(
-        label = stringResource(R.string.sasayaki_auto_scroll),
-        checked = settings.autoScroll,
-        onCheckedChange = { onSettingsChange { current -> current.copy(autoScroll = it) } },
-    )
-    ReaderSheetSliderRow(
-        label = stringResource(R.string.sasayaki_image_hold),
-        valueText = sasayakiImageHoldText(settings.imageHoldSeconds),
-        value = normalizeSasayakiImageHoldSeconds(settings.imageHoldSeconds),
-        range = SasayakiImageHoldMinSeconds..SasayakiImageHoldMaxSeconds,
-        steps = SasayakiImageHoldSliderSteps,
-        onValueChange = {
-            onSettingsChange { current -> current.copy(imageHoldSeconds = normalizeSasayakiImageHoldSeconds(it)) }
-        },
-    )
-    ReaderSheetSwitchRow(
-        label = stringResource(R.string.sasayaki_auto_pause_on_lookup),
-        checked = settings.autoPause,
-        onCheckedChange = { onSettingsChange { current -> current.copy(autoPause = it) } },
-    )
     if (includeAudiobookControls) {
-        HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
-        Text(
-            text = stringResource(R.string.reader_paragraph_mode),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-        )
-        ReaderSheetSwitchRow(
-            label = stringResource(R.string.sasayaki_page_advance),
-            checked = settings.pageAdvance,
-            onCheckedChange = { onSettingsChange { current -> current.copy(pageAdvance = it) } },
-        )
+        ReaderAudioSettingsGroup(stringResource(R.string.reader_paragraph_mode)) {
+            SettingsSwitchRow(
+                label = stringResource(R.string.sasayaki_page_advance),
+                checked = settings.pageAdvance,
+                onCheckedChange = { onSettingsChange { current -> current.copy(pageAdvance = it) } },
+            )
+        }
     }
-    HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
     SasayakiColorSheetSection(
         title = stringResource(R.string.sasayaki_light_theme),
         rows = SasayakiColorRow.lightRows,
         settings = settings,
         onRowClick = onColorRowClick,
     )
-    HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
     SasayakiColorSheetSection(
         title = stringResource(R.string.sasayaki_dark_theme),
         rows = SasayakiColorRow.darkRows,
         settings = settings,
         onRowClick = onColorRowClick,
     )
-
 }
 
 @Composable
@@ -922,20 +812,14 @@ private fun SasayakiColorSheetSection(
     settings: SasayakiSettings,
     onRowClick: (SasayakiColorRow) -> Unit,
 ) {
-    Text(
-        text = title,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-    )
-    rows.forEach { row ->
-        ReaderColorSettingRow(
-            label = stringResource(row.labelRes),
-            color = row.color(settings),
-            onClick = { onRowClick(row) },
-            horizontalPadding = 20.dp,
-        )
+    ReaderAudioSettingsGroup(title) {
+        rows.forEach { row ->
+            ReaderColorSettingRow(
+                label = stringResource(row.labelRes),
+                color = row.color(settings),
+                onClick = { onRowClick(row) },
+            )
+        }
     }
 }
 
@@ -974,48 +858,8 @@ internal fun SasayakiInlineActionRow(
 }
 
 @Composable
-private fun SasayakiSettingsActionRow(
-    label: String,
-    selected: SasayakiReaderSkipButtonAction,
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
-    onSelected: (SasayakiReaderSkipButtonAction) -> Unit,
-) {
-    val metrics = readerSheetDensityMetrics()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = metrics.sasayakiRowVerticalPaddingDp.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-        Box {
-            TextButton(onClick = { onExpandedChange(true) }) {
-                Text(selected.labelText())
-            }
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { onExpandedChange(false) },
-            ) {
-                SasayakiReaderSkipButtonAction.entries.forEach { action ->
-                    DropdownMenuItem(
-                        text = { Text(action.labelText()) },
-                        onClick = { onSelected(action) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun SasayakiErrorMessage(message: String) {
-    Text(
-        text = message,
-        color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-    )
+    ReaderSheetErrorMessage(message, Modifier.padding(horizontal = SettingsPageMargin, vertical = 8.dp))
 }
 
 private fun formatDuration(seconds: Double): String {

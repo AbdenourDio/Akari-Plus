@@ -210,6 +210,7 @@ internal object ReaderContentStyles {
             ReaderViewMode.Continuous -> {
                 val horizontalInset = generatedLayout.viewportHorizontalPaddingRatio * 100
                 val verticalInset = generatedLayout.viewportVerticalPaddingRatio * 100
+                val overscrollBehavior = if (settings.verticalWriting) "none auto" else "auto none"
                 """
                 html, body {
                     max-width: none !important;
@@ -235,7 +236,9 @@ internal object ReaderContentStyles {
                     min-height: 0 !important;
                     overflow-x: ${if (settings.verticalWriting) "auto" else "hidden"} !important;
                     overflow-y: ${if (settings.verticalWriting) "hidden" else "auto"} !important;
+                    overscroll-behavior: $overscrollBehavior !important;
                     scrollbar-width: none;
+                    --hoshi-preload-face: ${if (fontFaceCss.isNotEmpty()) fontFaceFamily else ""};
                     $bodyFontFamilyCss
                     $bodyFontVariantCss
                     font-size: ${settings.fontSize}px !important;
@@ -246,6 +249,26 @@ internal object ReaderContentStyles {
                     padding-bottom: ${generatedLayout.continuousBodyBottomPaddingCss} !important;
                     $gridCss
                     text-orientation: mixed;
+                }
+                body > section[data-hoshi-chapter]:last-of-type { min-block-size: 100%; }
+                [data-hoshi-chapter] > hoshi-html, [data-hoshi-chapter] > hoshi-html > hoshi-body {
+                    display: block !important;
+                    position: static !important;
+                    overflow: visible !important;
+                    width: auto !important;
+                    height: auto !important;
+                    max-width: none !important;
+                    max-height: none !important;
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    background: transparent !important;
+                    color: inherit !important;
+                    font-size: inherit !important;
+                    $textSpacingCss
+                    $gridCss
+                    $bodyFontFamilyCss
+                    $bodyFontVariantCss
+                    writing-mode: inherit !important;
                 }
                 body::-webkit-scrollbar {
                     display: none;
@@ -316,14 +339,16 @@ internal object ReaderContentStyles {
                 sasayakiBackgroundColor.toReaderCssColor(includeAlpha = true),
             )
             .replace("__HOSHI_LAYOUT_CSS__", layoutCss + if (settings.viewMode == ReaderViewMode.Paginated && settings.paragraphMode) {
+                val inlineCentering = if (settings.centerText) {
+                    "inline-size: fit-content !important; margin-inline: auto !important;"
+                } else ""
                 """
                 body { column-fill: auto !important; font-kerning: none; }
                 p.hoshi-paragraph, .hoshi-fragment {
                     min-block-size: var(--hoshi-paragraph-block-size);
                     box-sizing: border-box !important;
                     align-content: center !important;
-                    inline-size: fit-content !important;
-                    margin-inline: auto !important;
+                    $inlineCentering
                     margin-block: 0 !important;
                     padding-block: 0 !important;
                     break-after: column;

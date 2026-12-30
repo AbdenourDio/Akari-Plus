@@ -13,10 +13,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import moe.antimony.hoshi.R
+import moe.antimony.hoshi.dictionary.DictionaryCategory
 import moe.antimony.hoshi.features.settings.SettingsLoadState
 import moe.antimony.hoshi.features.settings.map
 import moe.antimony.hoshi.features.settings.settingsLoadStates
@@ -24,7 +28,7 @@ import moe.antimony.hoshi.ui.UiText
 import moe.antimony.hoshi.ui.ErrorDiagnosticEvents
 import moe.antimony.hoshi.ui.withErrorDetails
 
-data class AnkiUiState(
+internal data class AnkiUiState(
     val profileId: String? = null,
     val settingsLoadState: SettingsLoadState<AnkiSettings> = SettingsLoadState.Loading,
     val settings: AnkiSettings = AnkiSettings(),
@@ -37,9 +41,12 @@ data class AnkiUiState(
     val ankiConnectMessage: UiText? = null,
     val errorMessage: UiText? = null,
     val errorAction: AnkiErrorAction? = null,
-    val excludedDictionaries: List<String> = emptyList(),
+    val termDictionaries: List<AnkiTermDictionary>? = null,
 ) {
-    internal val settingsPageState: SettingsLoadState<AnkiUiState>
+    val excludedDictionaries: List<String>
+        get() = termDictionaries.orEmpty().filter { it.category == DictionaryCategory.Exclude }.map { it.name }
+
+    val settingsPageState: SettingsLoadState<AnkiUiState>
         get() = settingsLoadState.map { this }
 
     val availableDecks: List<AnkiDeck>
@@ -48,70 +55,49 @@ data class AnkiUiState(
     val availableNoteTypes: List<AnkiNoteType>
         get() = noteTypes.ifEmpty { settings.availableNoteTypes }
 
-    val selectedNoteType: AnkiNoteType?
-        get() = availableNoteTypes.firstOrNull { it.id == settings.selectedNoteTypeId }
-            ?: settings.selectedNoteTypeName?.let { name -> availableNoteTypes.firstOrNull { it.name == name } }
-
-    val isConfigured: Boolean
-        get() = settings.effectiveCardFormats().any { format ->
-            val deckExists = availableDecks.any { deck ->
-                deck.id == format.selectedDeckId || format.selectedDeckName != null && deck.name == format.selectedDeckName
-            }
-            val noteType = availableNoteTypes.firstOrNull { type ->
-                type.id == format.selectedNoteTypeId ||
-                    format.selectedNoteTypeName != null && type.name == format.selectedNoteTypeName
-            }
-            deckExists && noteType?.fields?.firstOrNull()?.let { field ->
-                !format.fieldMappings[field].isNullOrBlank()
-            } == true
-        }
-
-    fun usesHandlebar(formatId: String?, handlebar: String): Boolean {
-        val formats = settings.effectiveCardFormats()
-        val format = (if (formatId == null) formats.firstOrNull() else formats.firstOrNull { it.id == formatId }) ?: return false
-        val noteType = availableNoteTypes.firstOrNull { it.id == format.selectedNoteTypeId || it.name == format.selectedNoteTypeName }
+    fun usesHandlebar(
+        formatId: String,
+        handlebar: String,
+        hasPopupSelection: Boolean = false,
+        hasSelectedGlossary: Boolean = false,
+    ): Boolean {
+        val format = settings.cardFormat(formatId) ?: return false
+        val noteType = format.noteTypeIn(availableNoteTypes)
         val mappings = noteType?.let(format.fieldMappings::activeAnkiFieldMappings) ?: format.fieldMappings
-        return mappings.values.any { handlebar in it }
+        return mappings.values.handlebarUsage(handlebar, settings).needed(hasPopupSelection, hasSelectedGlossary)
     }
 
     val popupSettings: AnkiPopupSettings
         get() {
             val backendAvailable = when (settings.backendKind) {
                 AnkiBackendKind.AnkiDroid -> isAnkiDroidAvailable
-                AnkiBackendKind.AnkiConnect -> isAnkiConnectReachable
+                AnkiBackendKind.AnkiConnect -> settings.ankiConnectEndpoint() != null
             }
-            val formats = settings.effectiveCardFormats().map { format ->
-                val deckExists = availableDecks.any { deck ->
-                    deck.id == format.selectedDeckId || format.selectedDeckName != null && deck.name == format.selectedDeckName
-                }
-                val noteType = availableNoteTypes.firstOrNull { type ->
-                    type.id == format.selectedNoteTypeId ||
-                        format.selectedNoteTypeName != null && type.name == format.selectedNoteTypeName
-                }
-                val firstFieldMapped = noteType?.fields?.firstOrNull()?.let { field ->
-                    !format.fieldMappings[field].isNullOrBlank()
-                } == true
+            var usesSelection = false
+            var usesSelectedGlossary = false
+            val formats = settings.cardFormats.map { format ->
+                val noteType = format.noteTypeIn(availableNoteTypes)
+                val first = noteType?.fields?.firstOrNull()?.let(format.fieldMappings::get).orEmpty()
+                usesSelection = usesSelection || PopupSelectionToken in first
+                usesSelectedGlossary = usesSelectedGlossary || first.referencesSelectedGlossary()
+                val mappings = noteType?.let(format.fieldMappings::activeAnkiFieldMappings) ?: format.fieldMappings
+                val audio = mappings.values.handlebarUsage("{audio}", settings)
                 AnkiPopupFormat(
                     id = format.id,
                     icon = format.icon,
-                    isValid = backendAvailable && deckExists && noteType != null && firstFieldMapped,
+                    isValid = backendAvailable && first.isNotBlank() && format.deckIn(availableDecks) != null,
+                    needsAudio = audio.direct,
+                    selectionFallbackNeedsAudio = audio.selectionFallback,
+                    glossaryFallbackNeedsAudio = audio.glossaryFallback,
                 )
             }
-            val activeMappings = settings.effectiveCardFormats().flatMap { format ->
-                val noteType = availableNoteTypes.firstOrNull { type ->
-                    type.id == format.selectedNoteTypeId ||
-                        format.selectedNoteTypeName != null && type.name == format.selectedNoteTypeName
-                }
-                (noteType?.let(format.fieldMappings::activeAnkiFieldMappings) ?: format.fieldMappings).values
-            }
             return AnkiPopupSettings(
-                isConfigured = isConfigured,
                 formats = formats,
                 isBackendAvailable = backendAvailable,
                 useAnkiConnect = settings.backendKind == AnkiBackendKind.AnkiConnect,
-                needsAudio = activeMappings.any { "{audio}" in it },
-                needsSasayakiAudio = activeMappings.any { "{sasayaki-audio}" in it },
-                needsSentenceAudio = activeMappings.any { "{sentence-audio}" in it },
+                selectionPreview = if (usesSelection) settings.popupSelectionTextFallback.previewInput() else AnkiPreviewInput.None,
+                glossaryPreview = if (usesSelectedGlossary) settings.selectedGlossaryFallback.previewInput() else AnkiPreviewInput.None,
+                usesSelectedGlossary = usesSelectedGlossary,
                 allowDupes = settings.allowDupes,
                 preventAccidentalDuplicates = settings.allowDupes && settings.preventAccidentalDuplicates,
                 compactGlossaries = settings.compactGlossaries,
@@ -120,22 +106,6 @@ data class AnkiUiState(
             )
         }
 }
-
-private fun AnkiSettings.effectiveCardFormats(): List<AnkiCardFormat> =
-    cardFormats.ifEmpty {
-        listOf(
-            AnkiCardFormat(
-                id = "legacy",
-                name = "Default",
-                selectedDeckId = selectedDeckId,
-                selectedDeckName = selectedDeckName,
-                selectedNoteTypeId = selectedNoteTypeId,
-                selectedNoteTypeName = selectedNoteTypeName,
-                fieldMappings = fieldMappings,
-                tags = tags,
-            ),
-        )
-    }
 
 enum class AnkiErrorAction {
     OpenPermissionSettings,
@@ -151,9 +121,7 @@ internal data class AnkiFetchRequest(
 internal class AnkiViewModel @Inject constructor(
     private val repository: AnkiRepository,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(
-        AnkiUiState(isAnkiDroidAvailable = repository.isAnkiDroidAvailable()),
-    )
+    private val _uiState = MutableStateFlow(AnkiUiState())
     val uiState: StateFlow<AnkiUiState> = _uiState.asStateFlow()
     private var attemptedAnkiConnectPing = false
     private var ankiConnectIdentity: Pair<String, String>? = null
@@ -161,10 +129,55 @@ internal class AnkiViewModel @Inject constructor(
     private var activeProfileId: String? = null
     private var configurationJob: Job? = null
     private var connectionJob: Job? = null
-    private var exclusionsJob: Job? = null
+    private var popupDictionariesJob: Job? = null
+    private var popupRequested = false
     private var fetchRequestGeneration = 0L
 
+    // Popup previews reuse the dictionary order, categories and exclusions. Settings still observes the same profile
+    // and connection changes without scanning every term dictionary on entry.
+    val popupUiState: StateFlow<AnkiUiState> by lazy {
+        popupRequested = true
+        activeProfileId?.let(::observePopupDictionaries)
+        uiState
+    }
+
+    private fun observePopupDictionaries(profileId: String) {
+        popupDictionariesJob?.cancel()
+        popupDictionariesJob = viewModelScope.launch {
+            repository.popupTermDictionaries.catch { error ->
+                if (error is CancellationException) throw error
+            }.collect { dictionaries ->
+                if (activeProfileId == profileId) {
+                    _uiState.update { it.copy(termDictionaries = dictionaries) }
+                }
+            }
+        }
+    }
+
+    internal fun popupDuplicateChanges() = combine(
+        repository.queuedNotes.map { notes -> notes.map { it.id } }.distinctUntilChanged(),
+        repository.queueConnection,
+    ) { ids, connection -> ids to connection }
+
+    internal fun currentMiningTarget(): AnkiMiningTarget? {
+        val state = uiState.value
+        if (state.settingsLoadState !is SettingsLoadState.Loaded) return null
+        return AnkiMiningTarget(state.profileId ?: return null, state.settings.connectionIdentity)
+    }
+
     init {
+        viewModelScope.launch {
+            repository.queueConnection.collect { connection ->
+                _uiState.update { state ->
+                    val target = state.profileId?.let { AnkiProfileSettings(it, state.settings).connectionTarget }
+                    if (connection == null || connection.target != target) state
+                    else state.copy(
+                        isAnkiConnectReachable = connection.reachable,
+                        ankiConnectMessage = if (connection.reachable) null else UiText.Resource(R.string.anki_fetch_connect_ankiconnect_failed),
+                    )
+                }
+            }
+        }
         viewModelScope.launch {
             combine(repository.profileIds, settingsRetry) { profileId, _ -> profileId }.onEach { profileId ->
                 if (activeProfileId != profileId) {
@@ -173,25 +186,14 @@ internal class AnkiViewModel @Inject constructor(
                     activeProfileId = profileId
                     attemptedAnkiConnectPing = false
                     ankiConnectIdentity = null
-                    _uiState.value = AnkiUiState(
-                        profileId = profileId,
-                        isAnkiDroidAvailable = repository.isAnkiDroidAvailable(),
-                    )
+                    _uiState.value = AnkiUiState(profileId = profileId)
                 } else {
                     _uiState.update { it.copy(settingsLoadState = SettingsLoadState.Loading) }
                 }
-                exclusionsJob?.cancel()
-                exclusionsJob = viewModelScope.launch {
-                    repository.excludedDictionaries.catch { error ->
-                        if (error is CancellationException) throw error
-                    }.collect { dictionaries ->
-                        if (activeProfileId == profileId) {
-                            _uiState.update { it.copy(excludedDictionaries = dictionaries) }
-                        }
-                    }
-                }
+                if (popupRequested) observePopupDictionaries(profileId)
             }.collectLatest { profileId ->
-                repository.settings.settingsLoadStates().collectLatest settings@ { loadState ->
+                repository.profileSettings.filter { it.profileId == profileId }.map { it.settings }
+                    .settingsLoadStates().collectLatest settings@ { loadState ->
                     if (activeProfileId != profileId) return@settings
                     val settings = (loadState as? SettingsLoadState.Loaded)?.value
                     if (settings == null) {
@@ -394,20 +396,11 @@ internal class AnkiViewModel @Inject constructor(
         }
     }
 
-    fun updateFieldMapping(formatId: String, field: String, value: String) {
+    fun updateTemplate(profileId: String, format: AnkiCardFormat, field: String?, value: String) {
         viewModelScope.launch {
-            repository.updateSettings { settings ->
-                settings.updateCardFormat(formatId) { format ->
-                    val trimmed = value.trim()
-                    val mappings = if (trimmed.isEmpty()) format.fieldMappings - field
-                    else format.fieldMappings + (field to value)
-                    format.copy(fieldMappings = mappings)
-                }
-            }
+            repository.updateTemplate(profileId, format, field, value)
         }
     }
-
-    fun updateTags(formatId: String, tags: String) = updateFormat(formatId) { it.copy(tags = tags) }
 
     private fun updateFormat(formatId: String, transform: (AnkiCardFormat) -> AnkiCardFormat) {
         viewModelScope.launch { repository.updateSettings { it.updateCardFormat(formatId, transform) } }
@@ -428,7 +421,9 @@ internal class AnkiViewModel @Inject constructor(
     fun updateBackendKind(value: AnkiBackendKind) {
         invalidateFetchRequests()
         viewModelScope.launch {
-            repository.updateSettings { it.copy(backendKind = value) }
+            repository.updateSettings {
+                if (it.backendKind == value) it else it.copy(backendKind = value).withoutAnkiCatalog()
+            }
         }
     }
 
@@ -436,10 +431,8 @@ internal class AnkiViewModel @Inject constructor(
         invalidateFetchRequests()
         viewModelScope.launch {
             repository.updateSettings {
-                it.copy(
-                    ankiConnectUrl = value,
-                    backendKind = AnkiBackendKind.AnkiConnect,
-                )
+                val updated = it.copy(ankiConnectUrl = value, backendKind = AnkiBackendKind.AnkiConnect)
+                if (it.ankiConnectEndpoint() != updated.ankiConnectEndpoint()) updated.withoutAnkiCatalog() else updated
             }
             _uiState.value = _uiState.value.copy(isAnkiConnectReachable = false, ankiConnectMessage = null)
         }
@@ -459,7 +452,7 @@ internal class AnkiViewModel @Inject constructor(
     }
 
     fun pingAnkiConnect() {
-        val profileId = activeProfileId
+        val target = currentMiningTarget() ?: return
         connectionJob?.cancel()
         connectionJob = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
@@ -467,7 +460,7 @@ internal class AnkiViewModel @Inject constructor(
                 ankiConnectMessage = null,
             )
             val result = repository.pingAnkiConnect()
-            if (activeProfileId != profileId) return@launch
+            if (currentMiningTarget() != target) return@launch
             when (result) {
                 AnkiConnectConnectionResult.Connected -> _uiState.value = _uiState.value.copy(
                     isConnectingAnkiConnect = false,
@@ -521,20 +514,23 @@ internal class AnkiViewModel @Inject constructor(
         viewModelScope.launch { repository.updateSettings { it.copy(selectedGlossaryFallback = value) } }
     }
 
-    fun updateShowAllHandlebars(value: Boolean) {
-        viewModelScope.launch { repository.updateSettings { it.copy(showAllHandlebars = value) } }
+    fun updatePopupSelectionTextFallback(value: String) {
+        viewModelScope.launch { repository.updateSettings { it.copy(popupSelectionTextFallback = value) } }
     }
 
     suspend fun minePreparedEntry(
-        formatId: String?,
+        formatId: String,
         rawPayload: String,
         context: AnkiMiningContext,
         onWarning: (Throwable) -> Unit,
+        expectedTarget: AnkiMiningTarget? = currentMiningTarget(),
     ): Boolean {
+        if (expectedTarget == null) return false
         var synchronizationFailure: Throwable? = null
         val added = repository.mineEntry(
             rawPayload, context, _uiState.value.availableDecks, _uiState.value.availableNoteTypes, formatId,
             onSynchronizationFailure = { synchronizationFailure = it },
+            expectedTarget = expectedTarget,
         )
         synchronizationFailure?.let { error ->
             reportPopupOperationFailure(error, onWarning, UiText.Resource(R.string.anki_sync_failed))
@@ -543,26 +539,29 @@ internal class AnkiViewModel @Inject constructor(
     }
 
     fun mineEntryAsync(
-        formatId: String?, rawPayload: String, context: AnkiMiningContext,
+        formatId: String, rawPayload: String, context: AnkiMiningContext,
         onError: (Throwable) -> Unit,
         onWarning: (Throwable) -> Unit = onError,
         onResult: (Boolean) -> Unit,
     ) {
+        val target = currentMiningTarget()
         viewModelScope.launch {
             val mined = runCatching {
-                minePreparedEntry(formatId, rawPayload, context, onWarning)
+                minePreparedEntry(formatId, rawPayload, context, onWarning, expectedTarget = target)
             }.getOrElse { error -> reportPopupOperationFailure(error, onError) }
             onResult(mined)
         }
     }
 
-    fun mineEntryAsync(rawPayload: String, context: AnkiMiningContext, onError: (Throwable) -> Unit, onResult: (Boolean) -> Unit) =
-        mineEntryAsync(null, rawPayload, context, onError, onResult = onResult)
-
-    fun duplicateStatesAsync(valuesByHandlebar: Map<String, String>, onResult: (Map<String, Boolean>) -> Unit) {
+    fun duplicateStatesAsync(valuesByHandlebar: Map<String, String>, onResult: (Map<String, AnkiDuplicateState>) -> Unit) {
+        val target = currentMiningTarget()
+        val state = _uiState.value
         viewModelScope.launch {
             onResult(runCatching {
-                repository.duplicateStates(valuesByHandlebar, _uiState.value.availableDecks, _uiState.value.availableNoteTypes)
+                if (target == null) emptyMap() else repository.popupDuplicateStates(
+                    valuesByHandlebar, state.availableDecks, state.availableNoteTypes, expectedTarget = target,
+                    termDictionaries = state.termDictionaries,
+                )
             }.getOrElse { error ->
                 if (error is CancellationException) throw error
                 ErrorDiagnosticEvents.buffer.record(UiText.Resource(R.string.anki_operation_failed), error)
@@ -574,7 +573,8 @@ internal class AnkiViewModel @Inject constructor(
     fun showNotesAsync(formatId: String, valuesByHandlebar: Map<String, String>, onError: (Throwable) -> Unit, onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
             onResult(runCatching {
-                repository.showNotes(formatId, valuesByHandlebar, _uiState.value.availableDecks, _uiState.value.availableNoteTypes)
+                val state = _uiState.value
+                repository.showNotes(formatId, valuesByHandlebar, state.availableDecks, state.availableNoteTypes, state.termDictionaries)
             }.getOrElse { error -> reportPopupOperationFailure(error, onError) })
         }
     }
@@ -589,21 +589,10 @@ internal class AnkiViewModel @Inject constructor(
         onError(error)
         return false
     }
-
-    fun duplicateCheckAsync(expression: String, onResult: (Boolean) -> Unit) {
-        viewModelScope.launch {
-            val isDuplicate = runCatching {
-                repository.isDuplicate(
-                    expression = expression,
-                    decks = _uiState.value.availableDecks,
-                    noteTypes = _uiState.value.availableNoteTypes,
-                )
-            }.getOrElse { error ->
-                if (error is CancellationException) throw error
-                ErrorDiagnosticEvents.buffer.record(UiText.Resource(R.string.anki_operation_failed), error)
-                false
-            }
-            onResult(isDuplicate)
-        }
-    }
 }
+
+private fun AnkiSettings.withoutAnkiCatalog(): AnkiSettings = copy(
+    availableDecks = emptyList(),
+    availableNoteTypes = emptyList(),
+    cardFormats = cardFormats.map { it.copy(selectedDeckId = null, selectedNoteTypeId = null) },
+)

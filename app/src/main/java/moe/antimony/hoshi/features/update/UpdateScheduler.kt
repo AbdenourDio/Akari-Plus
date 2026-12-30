@@ -17,40 +17,32 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import moe.antimony.hoshi.R
 import moe.antimony.hoshi.ui.ErrorDiagnosticEvents
 import moe.antimony.hoshi.ui.UiText
-import moe.antimony.hoshi.di.ApplicationScope
-import moe.antimony.hoshi.di.IoDispatcher
 import java.util.concurrent.TimeUnit
 
 @Singleton
 internal class UpdateScheduler @Inject constructor(
     private val updateSettingsRepository: UpdateSettingsRepository,
     private val workManager: Lazy<WorkManager>,
-    @param:ApplicationScope private val appScope: CoroutineScope,
-    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    private val promptEvents: UpdatePromptEvents,
 ) {
-    fun sync() {
-        appScope.launch(ioDispatcher) {
-            syncNow()
-        }
-    }
-
-    suspend fun syncNow() {
-        val enabled = AutomaticUpstreamUpdateChecks && updateSettingsRepository.settings.first().autoCheckUpdates
-        if (enabled) {
-            schedule()
-            scheduleImmediateCheck()
-        } else {
-            cancel()
+    suspend fun sync() {
+        promptEvents.awaitStartup()
+        try {
+            if (updateSettingsRepository.settings.first().autoCheckUpdates) {
+                schedule()
+                scheduleImmediateCheck()
+            } else {
+                cancel()
+            }
+        } catch (error: Exception) {
+            recordUpdateStartupFailure(error)
         }
     }
 
@@ -96,13 +88,6 @@ internal class UpdateScheduler @Inject constructor(
     }
 }
 
-/**
- * Hoshi+ fork: the daily check looks at the original Hoshi Reader releases, whose APKs install as a
- * separate app (different application ID), so it stays off. Upstream releases are merged instead.
- * The manual check on the About page is unaffected.
- */
-internal const val AutomaticUpstreamUpdateChecks = false
-
 @HiltWorker
 internal class UpdateCheckWorker @AssistedInject constructor(
     @Assisted appContext: Context,
@@ -118,8 +103,7 @@ internal class UpdateCheckWorker @AssistedInject constructor(
             ErrorDiagnosticEvents.buffer.record(UiText.Resource(R.string.about_update_check_failed), error)
             throw error
         }
-        // Also covers checks enqueued by an earlier install before the fork turned them off.
-        if (!enabled || !AutomaticUpstreamUpdateChecks) return Result.success()
+        if (!enabled) return Result.success()
         return updateCheckWorkerResult(runAttemptCount) {
             updateCheckService.check(notifyAvailable = true)
         }

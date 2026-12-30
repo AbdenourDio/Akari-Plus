@@ -84,6 +84,12 @@ class AppRouteTest {
                 "About",
                 "Dependencies",
                 "Acknowledgements",
+                "Audio",
+                "Sasayaki",
+                "Backup",
+                "BookCoverWallpaper",
+                "ExternalLookup",
+                "AiExplanations",
             ),
             sectionClass.enumConstants.orEmpty().map { (it as Enum<*>).name },
         )

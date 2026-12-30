@@ -41,12 +41,13 @@ This project brings [Hoshi Reader](https://github.com/Manhhao/Hoshi-Reader) to A
 ### Bookshelf
 
 - Import EPUBs in batches or recursively from folders, organize custom shelves, and export EPUBs.
+- Enable **Volume Keys Page Through Library** in **Settings → Behavior** to browse Books by page. If a row is too tall to fit, each press moves one row and aligns it with the bottom of the view.
 - Show, blur, or hide book covers.
 - Use book covers as lock-screen wallpapers or e-ink device screen savers.
 
 ### Reading
 
-- Read vertically or horizontally in paginated or continuous mode; paragraph mode centers each page's content and adds sentence limits, optional text animation and tap-blank-to-advance.
+- Read vertically or horizontally in paginated mode or scroll continuously across chapters. Paragraph mode centers each page's content and adds sentence limits, optional text animation and tap-blank-to-advance.
 - Download or import fonts and customize layout and furigana display.
 - Search the full book, jump between chapters, and turn pages with volume keys.
 - Browse illustrations fullscreen or in a gallery, with zoom, save, and share actions.
@@ -55,6 +56,7 @@ This project brings [Hoshi Reader](https://github.com/Manhhao/Hoshi-Reader) to A
 
 - Import or download Yomitan term, frequency, pitch-accent, and Kanji dictionaries, with categories and automatic updates.
 - Look up words while reading, in standalone search, recursively inside definitions, or from other apps' text selections.
+- In **Settings → Advanced → URL Scheme & External Lookup**, choose a profile, copy or test a `hoshi://search` link, and learn how to look up selected or shared text.
 - Look up Japanese and Korean inflections, group Chinese entries with equivalent pinyin, and view Kanji stroke order.
 - Sort results by frequency and customize popup styles and CSS.
 - Ask Google Gemini, with your own API key, what a looked-up word means in its sentence.
@@ -84,7 +86,7 @@ This project brings [Hoshi Reader](https://github.com/Manhhao/Hoshi-Reader) to A
 
 ### Text-To-Speech
 
-- Use device, online, or self-hosted voices with background playback and adjustable speed. Voice language follows the active profile (Japanese, English, Chinese, or Korean), with narration/dialogue voices remembered per language and service.
+- Use device, online, or self-hosted voices with background playback. Hoshi remembers your last source for each content language (Japanese, English, Chinese, or Korean). Each source has its own voices, speech rate, playback speed, pitch, preloading and pause settings for that language.
 - Replay dialogue marked with Japanese, curly, or straight double quotes within a paragraph; optionally split long sentences at clause punctuation for finer skipping and replay.
 - Customize global or book-specific pronunciation dictionaries with regex replacements and furigana readings.
 

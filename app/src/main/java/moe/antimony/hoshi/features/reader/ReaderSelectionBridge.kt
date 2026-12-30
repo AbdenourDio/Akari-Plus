@@ -41,6 +41,7 @@ internal object ReaderSelectionBridgePayload {
             sentenceOffset = payload.sentenceOffset,
             contextBefore = payload.contextBefore.orEmpty(),
             contextAfter = payload.contextAfter.orEmpty(),
+            chapterIndex = payload.chapterIndex,
         )
     }
 
@@ -72,6 +73,7 @@ internal object ReaderSelectionBridgePayload {
         val sentenceOffset: Int? = null,
         val contextBefore: String? = null,
         val contextAfter: String? = null,
+        val chapterIndex: Int? = null,
     )
 
     @Serializable

@@ -4,9 +4,9 @@ import android.Manifest
 import android.os.Build
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -23,10 +23,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.antimony.hoshi.R
-import moe.antimony.hoshi.features.settings.GroupDivider
 import moe.antimony.hoshi.ui.ErrorDetailsText
 import moe.antimony.hoshi.ui.HoshiAlertDialog
 import moe.antimony.hoshi.ui.asString
+import moe.antimony.hoshi.features.settings.SettingsSection
 
 internal fun showWechatSupport(language: String): Boolean = language == "zh"
 
@@ -35,7 +35,7 @@ internal fun rememberAboutLinkOpener(model: AboutActionsViewModel): (String) -> 
     val context = LocalContext.current
     return remember(context, model) {
         { url ->
-            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            try { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
             catch (error: Exception) { model.reportError(R.string.about_open_link_failed, error) }
         }
     }
@@ -45,22 +45,27 @@ internal fun rememberAboutLinkOpener(model: AboutActionsViewModel): (String) -> 
 internal fun AboutActionErrors(model: AboutActionsViewModel) {
     val state by model.state.collectAsStateWithLifecycle()
     state.error?.let { error ->
-        HoshiAlertDialog(onDismissRequest = model::dismissError,
-            title = { Text(stringResource(R.string.dialog_error_title)) },
-            text = { ErrorDetailsText(error.asString()) },
-            confirmButton = { TextButton(onClick = model::dismissError) { Text(stringResource(R.string.action_ok)) } })
+        AboutErrorDialog(error.asString(), model::dismissError)
     }
+}
+
+@Composable
+internal fun AboutErrorDialog(message: String, onDismiss: () -> Unit) {
+    HoshiAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.dialog_error_title)) },
+        text = { ErrorDetailsText(message) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } },
+    )
 }
 
 @Composable
 internal fun AboutSupportSection(model: AboutActionsViewModel, openLink: (String) -> Unit) {
     val chinese = showWechatSupport(LocalConfiguration.current.locales[0].language)
-    AboutSection(stringResource(R.string.about_support), footer = stringResource(R.string.about_support_footer)) {
-        AboutRow(stringResource(R.string.about_sponsors), onClick = { openLink("https://github.com/sponsors/HuangAntimony") })
-        GroupDivider()
-        AboutRow(stringResource(R.string.about_kofi), onClick = { openLink("https://ko-fi.com/huangantimony") })
+    SettingsSection(title = stringResource(R.string.about_support), footer = stringResource(R.string.about_support_footer)) {
+        AboutLinkRow(stringResource(R.string.about_sponsors), "https://github.com/sponsors/HuangAntimony", openLink)
+        AboutLinkRow(stringResource(R.string.about_kofi), "https://ko-fi.com/huangantimony", openLink)
         if (chinese) {
-            GroupDivider()
             AboutRow(stringResource(R.string.about_wechat), onClick = { model.openWechat() })
         }
     }

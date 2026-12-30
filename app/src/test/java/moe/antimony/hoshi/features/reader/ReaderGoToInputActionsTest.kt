@@ -1,6 +1,5 @@
 package moe.antimony.hoshi.features.reader
 
-import androidx.compose.ui.semantics.Role
 import moe.antimony.hoshi.epub.EpubBook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,14 +8,9 @@ import org.junit.Test
 
 class ReaderGoToInputActionsTest {
     @Test
-    fun tabsUseTabSelectionSemantics() {
-        assertEquals(Role.Tab, ReaderGoToTabRole)
-    }
-
-    @Test
-    fun goToTabsPutSearchLast() {
+    fun contentsTabsOnlyIncludeChaptersHighlightsAndGallery() {
         assertEquals(
-            listOf(ReaderGoToTab.Chapters, ReaderGoToTab.Highlights, ReaderGoToTab.Gallery, ReaderGoToTab.Search),
+            listOf(ReaderGoToTab.Chapters, ReaderGoToTab.Highlights, ReaderGoToTab.Gallery),
             ReaderGoToTab.entries.toList(),
         )
     }
@@ -38,13 +32,6 @@ class ReaderGoToInputActionsTest {
     }
 
     @Test
-    fun bookHeaderCoverUsesSquareArtworkFrame() {
-        val metrics = readerSheetDensityMetrics()
-
-        assertEquals(metrics.chapterHeaderCoverWidthDp, metrics.chapterHeaderCoverHeightDp)
-    }
-
-    @Test
     fun searchImeActionSubmitsAndDismissesKeyboard() {
         val events = mutableListOf<String>()
 
@@ -58,10 +45,10 @@ class ReaderGoToInputActionsTest {
     }
 
     @Test
-    fun searchTabActivationFocusesInputAndShowsKeyboard() {
+    fun searchActivationFocusesInputAndShowsKeyboard() {
         val events = mutableListOf<String>()
 
-        readerSearchTabActivationAction(
+        readerSearchActivationAction(
             requestFocus = { events += "requestFocus" },
             showKeyboard = { events += "showKeyboard" },
         )

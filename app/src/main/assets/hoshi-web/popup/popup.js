@@ -27,10 +27,11 @@ let currentDictionaryMedia = null;
 let selectedDictionaries = {};
 let dictionaryMediaObserver = null;
 let renderGeneration = 0;
-let kanjiRedirectRequestId = 0;
+const pendingGlossaryIndexes = new WeakMap();
 let hostEntrySetVersion = 0;
 let activeEntrySetVersion = 0;
-let sourceTextGeneration = 0;
+let hostResultKey = null;
+let lookupNavigationGeneration = 0;
 let sourceTextContext = null;
 
 window.createPopupGeometry = function({
@@ -197,9 +198,9 @@ window.createPopupTermNavigator = function({ entryCount, entries, scrollTop, scr
     return {
         navigate(direction) {
             if (direction !== 'previous' && direction !== 'next') return;
-            const count = entryCount();
-            if (!Number.isInteger(count) || count <= 0) return;
             const availableEntries = sortedEntries();
+            const count = entryCount(availableEntries.length);
+            if (!Number.isInteger(count) || count <= 0) return;
             const currentScrollTop = scrollTop();
             const current = currentEntry(availableEntries, currentScrollTop);
             const baseIndex = pendingIndex ?? current?.index ?? 0;
@@ -241,10 +242,14 @@ window.installPopupTermNavigationInput = function(navigator, target = document) 
 };
 
 const popupTermNavigator = window.createPopupTermNavigator({
-    entryCount: () => window.entryCount || 0,
+    // Terms load incrementally. A kanji redirect renders the character and all dictionaries at once.
+    entryCount: renderedCount => window.entryCount || renderedCount,
     entries: () => {
-        return [...document.querySelectorAll('.entry[data-entry-index]')].map(entry => ({
-            index: Number(entry.dataset.entryIndex),
+        const targets = document.querySelectorAll(
+            '#entries-container > .entry, #entries-container > .kanji-entry > .glossary-group',
+        );
+        return [...targets].map((entry, index) => ({
+            index: Number(entry.dataset.entryIndex ?? index),
             top: popupGeometry.elementDocumentTop(entry),
             element: entry,
         }));
@@ -467,17 +472,16 @@ function buildFuriganaEl(parent, expression, reading) {
     return segments.length === 1 && segments[0][1];
 }
 
-function constructFuriganaPlain(expression, reading) {
-    let result = '';
-    for (const [text, furigana] of segmentFurigana(expression, reading)) {
-        if (furigana) {
-            result += `${text}[${furigana}]`;
-        } else {
-            // space to separate from next furigana segment, not sure if this is the correct solution
-            result += `${text} `;
-        }
+function ankiFurigana(expression, reading) {
+    let furigana = '';
+    let furiganaPlain = '';
+    for (const [text, annotation] of segmentFurigana(expression, reading)) {
+        const base = escapeHtml(text);
+        furigana += annotation ? `<ruby>${base}<rt>${escapeHtml(annotation)}</rt></ruby>` : base;
+        // Keep the existing Anki bracket notation, including the separator after kana.
+        furiganaPlain += annotation ? `${text}[${annotation}]` : `${text} `;
     }
-    return result;
+    return { furigana, furiganaPlain };
 }
 
 // !AI SLOP! function to preprocess css
@@ -677,7 +681,7 @@ const COMPACT_GLOSSARIES_ANKI = `.yomitan-glossary ul[data-sc-content="glossary"
 // 25.01.2026: fixed jmdict
 // 19.02.2026: fixed jmdict legacy
 // 24.03.2026: fixed compact glossaries for jmdict legacy
-function constructSingleGlossaryHtml(entryIndex) {
+function constructSingleGlossaryHtml(entryIndex, onlyDictionary = null) {
     if (!window.lookupEntries || entryIndex >= window.lookupEntries.length) {
         return {};
     }
@@ -716,6 +720,7 @@ function constructSingleGlossaryHtml(entryIndex) {
 
     entry.glossaries.forEach(g => {
         const dictName = g.dictionary;
+        if (onlyDictionary && dictName !== onlyDictionary) return;
         const dictChanged = lastDict !== dictName;
         if (dictChanged) {
             flush();
@@ -1177,23 +1182,42 @@ function getFrequencyHarmonicRank(frequencies) {
     return String(Math.floor(values.length / sumOfReciprocals));
 }
 
+function ankiGlossaries(idx, onlyDictionary = null) {
+    currentDictionaryMedia = new Map();
+    try {
+        const glossary = onlyDictionary ? '' : constructGlossaryHtml(idx);
+        const singleGlossaries = constructSingleGlossaryHtml(idx, onlyDictionary);
+        return {
+            glossary,
+            glossaryFirst: Object.values(singleGlossaries)[0] || '',
+            singleGlossaries: JSON.stringify(singleGlossaries),
+            dictionaryMedia: JSON.stringify([...currentDictionaryMedia.values()]),
+        };
+    } finally {
+        currentDictionaryMedia = null;
+    }
+}
+
+function ankiTermDetails(expression, reading, frequencies, pitches, rules) {
+    return {
+        frequenciesHtml: constructFrequencyHtml(frequencies),
+        freqHarmonicRank: getFrequencyHarmonicRank(frequencies),
+        pitchPositions: constructPitchPositionHtml(pitches),
+        pitchCategories: constructPitchCategories(pitches, reading, rules),
+        phoneticTranscriptions: constructPhoneticTranscriptionsHtml(pitches),
+        pitchAccentGraphs: constructPitchAccentGraphsHtml(pitches, reading || expression),
+    };
+}
+
 async function mineEntry(expression, reading, frequencies, pitches, rules, matched, entryIndex, popupSelectionText, formatId = null) {
     const idx = entryIndex || 0;
-    const furiganaPlain = constructFuriganaPlain(expression, reading);
-    currentDictionaryMedia = new Map();
-    const glossary = constructGlossaryHtml(idx);
-    const freqHarmonicRank = getFrequencyHarmonicRank(frequencies);
-    const frequenciesHtml = constructFrequencyHtml(frequencies);
-    const singleGlossaries = constructSingleGlossaryHtml(idx);
-    const dictionaryMedia = currentDictionaryMedia;
-    currentDictionaryMedia = null;
-    const glossaryFirst = Object.values(singleGlossaries)[0] || '';
-    const pitchPositions = constructPitchPositionHtml(pitches);
-    const pitchCategories = constructPitchCategories(pitches, reading, rules);
-    const phoneticTranscriptions = constructPhoneticTranscriptionsHtml(pitches);
-    const pitchAccentGraphs = constructPitchAccentGraphsHtml(pitches, reading || expression);
-
-    if (!audioUrls[idx] && window.audioSources?.length && window.needsAudio) {
+    const glossaries = ankiGlossaries(idx);
+    const format = window.ankiFormats?.find(item => item.id === formatId);
+    const selectedDictionary = selectedDictionaries[idx]?.name || '';
+    const needsAudio = format?.needsAudio ||
+        (!popupSelectionText && format?.selectionFallbackNeedsAudio) ||
+        (!selectedDictionary && format?.glossaryFallbackNeedsAudio);
+    if (!audioUrls[idx] && window.audioSources?.length && needsAudio) {
         const selection = audioUrls;
         const defaultUrl = (await fetchAudioList(idx, true))[0]?.url || null;
         if (selection !== audioUrls) return;
@@ -1207,20 +1231,12 @@ async function mineEntry(expression, reading, frequencies, pitches, rules, match
         expression,
         reading,
         matched,
-        furiganaPlain,
-        frequenciesHtml,
-        freqHarmonicRank,
-        glossary,
-        glossaryFirst,
-        singleGlossaries: JSON.stringify(singleGlossaries),
-        pitchPositions,
-        pitchCategories,
-        pitchAccentGraphs,
-        phoneticTranscriptions,
+        ...ankiFurigana(expression, reading),
+        ...ankiTermDetails(expression, reading, frequencies, pitches, rules),
+        ...glossaries,
         popupSelectionText,
         audio,
-        selectedDictionary: selectedDictionaries[idx]?.name || '',
-        dictionaryMedia: JSON.stringify([...dictionaryMedia.values()])
+        selectedDictionary,
     };
     return await webkit.messageHandlers.mineEntry.postMessage({ formatId, payload });
 }
@@ -1312,10 +1328,7 @@ function renderStructuredContent(parent, node, language = null, dictName = null,
             } else {
                 const i = node.href.indexOf('?');
                 const query = i < 0 ? null : new URLSearchParams(node.href.slice(i + 1)).get('query');
-                const count = query ? await webkit.messageHandlers.lookupRedirect.postMessage(query) : 0;
-                if (count > 0) {
-                    redirect(count, 0, query);
-                }
+                if (query) await lookupRedirect(query, result => redirect(result.count, 0, query, result.firstEntry, result.resultKey));
             }
         };
     }
@@ -2007,20 +2020,44 @@ async function playEntryAudio(entryIndex, sourceIndex = null) {
     }
 }
 
-function duplicateValuesForEntry(entry) {
-    return {
+function duplicateValuesForEntry(entry, entryIndex) {
+    const { furigana, furiganaPlain } = ankiFurigana(entry?.expression || '', entry?.reading || '');
+    const selection = getPopupSelectionText();
+    const values = {
         '{expression}': entry?.expression || '',
         '{reading}': entry?.reading || '',
-        '{furigana-plain}': constructFuriganaPlain(entry?.expression || '', entry?.reading || ''),
-        '{popup-selection-text}': getPopupSelectionText(),
-        '{sentence}': entry?.matched || entry?.expression || ''
+        '{furigana}': furigana,
+        '{furigana-plain}': furiganaPlain,
+        '{popup-selection-text}': selection,
+        '{sentence}': entry?.matched || ''
     };
+    // The two independent selections may require different inputs for the same first field.
+    const selectedDictionary = window.usesSelectedGlossary ? selectedDictionaries[entryIndex]?.name || '' : '';
+    if (window.usesSelectedGlossary) values['{selected-glossary}'] = '';
+    const needs = input => (!selection && window.selectionPreview === input) ||
+        (!selectedDictionary && window.glossaryPreview === input);
+    const details = {};
+    if (entry && window.lookupEntries?.[entryIndex] === entry) {
+        if (needs('Glossaries')) {
+            const { glossary, glossaryFirst, singleGlossaries } = ankiGlossaries(entryIndex);
+            Object.assign(details, { glossary, glossaryFirst, singleGlossaries, selectedDictionary });
+        } else if (selectedDictionary) {
+            details.selectedDictionary = selectedDictionary;
+            details.singleGlossaries = ankiGlossaries(entryIndex, selectedDictionary).singleGlossaries;
+        }
+    }
+    if (entry && needs('TermDetails')) {
+        const { expression, reading, frequencies, pitches, rules } = entry;
+        Object.assign(details, ankiTermDetails(expression, reading, frequencies, pitches, rules));
+    }
+    if (Object.keys(details).length) values.selectionDetails = JSON.stringify(details);
+    return values;
 }
 
 function duplicateStateForFormat(states, formatId) {
-    return states && Object.prototype.hasOwnProperty.call(states, formatId)
-        ? Boolean(states[formatId])
-        : null;
+    const state = states?.[formatId];
+    if (typeof state === 'boolean') return state;
+    return typeof state?.isDuplicate === 'boolean' ? state.isDuplicate : null;
 }
 
 async function mineEntryAtIndex(entryIndex, formatId, buttonsContainer = null) {
@@ -2075,7 +2112,7 @@ async function showNotesAtIndex(entryIndex, formatId) {
     if (!entry || !formatId) return false;
     return await webkit.messageHandlers.showNotes.postMessage({
         formatId,
-        values: duplicateValuesForEntry(entry)
+        values: duplicateValuesForEntry(entry, entryIndex)
     });
 }
 
@@ -2136,12 +2173,16 @@ function syncShowNotesButton(container, entryIndex, format, visible) {
 async function refreshAnkiDuplicateStates(entryIndex, buttonsContainer, entry = window.lookupEntries?.[entryIndex]) {
     const formats = Array.isArray(window.ankiFormats) ? window.ankiFormats : [];
     if (!entry) return false;
+    if (formats.length === 0) return false;
+    const request = {};
+    ankiDuplicateRequests.set(buttonsContainer, request);
     let states;
     try {
-        states = await webkit.messageHandlers.duplicateCheck.postMessage(duplicateValuesForEntry(entry));
+        states = await webkit.messageHandlers.duplicateCheck.postMessage(duplicateValuesForEntry(entry, entryIndex));
     } catch {
         states = null;
     }
+    if (ankiDuplicateRequests.get(buttonsContainer) !== request) return false;
     formats.forEach((format) => {
         const mineSlot = buttonSlotInContainer(buttonsContainer, 'mine', entryIndex, format.id);
         const isDuplicate = duplicateStateForFormat(states, format.id);
@@ -2162,10 +2203,19 @@ async function refreshAnkiDuplicateStates(entryIndex, buttonsContainer, entry = 
             buttonsContainer,
             entryIndex,
             format,
-            Boolean(isDuplicate && !window.disableShowNotes),
+            Boolean(isDuplicate && (states[format.id]?.hasRemoteNote ?? isDuplicate) && !window.disableShowNotes),
         );
     });
     return states !== null;
+}
+
+const ankiDuplicateRequests = new WeakMap();
+
+function refreshVisibleAnkiDuplicates() {
+    for (const container of document.querySelectorAll('.header-buttons')) {
+        const button = container.querySelector('.button-slot[data-kind="mine"]');
+        if (button) refreshAnkiDuplicateStates(Number(button.dataset.entryIndex), container);
+    }
 }
 
 function createEntryHeader(entry, idx) {
@@ -2183,6 +2233,17 @@ function createEntryHeader(entry, idx) {
         const expressionScroll = el('div', { className: 'expression-scroll' });
         expressionScroll.appendChild(expressionSpan);
         header.appendChild(expressionScroll);
+        // WebView stops checking touch-action at this nested scroll container,
+        // even when the whole word fits. Fonts and header buttons can resize either side.
+        const popupTouchAction = document.documentElement.style.touchAction;
+        if (popupTouchAction && typeof ResizeObserver === 'function') {
+            const observer = new ResizeObserver(() => {
+                const overflows = expressionScroll.scrollWidth > expressionScroll.clientWidth;
+                expressionScroll.style.touchAction = overflows ? '' : popupTouchAction;
+            });
+            observer.observe(expressionScroll);
+            observer.observe(expressionSpan);
+        }
     } else {
         header.appendChild(expressionSpan);
     }
@@ -2296,6 +2357,10 @@ function createGlossarySection(dictName, contents, isFirst, entryIdx) {
             selectedDictionaries[entryIdx] = { name: dictName, label: summary };
             summary.classList.add('selected');
         }
+        if (window.usesSelectedGlossary) {
+            const buttons = details.parentElement?.querySelector('.header-buttons');
+            if (buttons) refreshAnkiDuplicateStates(entryIdx, buttons);
+        }
     };
     summary.addEventListener('pointerdown', () => {
         longPressed = false;
@@ -2383,14 +2448,16 @@ const backStack = [];
 const forwardStack = [];
 let pendingHistoryRestore = null;
 
-function replaceHostEntrySet() {
+function replaceHostEntrySet(resultKey = null) {
     hostEntrySetVersion++;
     activeEntrySetVersion = hostEntrySetVersion;
+    hostResultKey = resultKey;
 }
 
 window.resetPopupResults = function() {
     renderSourceText(null);
     renderGeneration++;
+    finishPopupReveal?.();
     replaceHostEntrySet();
     popupTermNavigator.reset();
     flushPendingHistoryRestore();
@@ -2432,8 +2499,19 @@ function flushPendingHistoryRestore() {
     appendPendingHistoryRestore(true);
 }
 
-function redirect(count, scrollTop = 0, query = null) {
-    sourceTextGeneration++;
+async function lookupRedirect(query, apply) {
+    const generation = ++lookupNavigationGeneration;
+    const result = await webkit.messageHandlers.lookupRedirect.postMessage(query, hostResultKey);
+    if (!result?.firstEntry || generation !== lookupNavigationGeneration) return;
+
+    // Keep serving the previous result set until the iframe accepts the redirect.
+    // The commit reaches the native bridge before this render requests later entries.
+    webkit.messageHandlers.lookupRedirectCommitted.postMessage(result.resultKey);
+    apply(result);
+}
+
+function redirect(count, scrollTop = 0, query = null, firstEntry = null, resultKey = null) {
+    lookupNavigationGeneration++;
     popupTermNavigator.reset();
     flushPendingHistoryRestore();
     resetDictionaryMediaObserver();
@@ -2447,8 +2525,8 @@ function redirect(count, scrollTop = 0, query = null) {
         });
     }
     forwardStack.length = 0;
-    replaceHostEntrySet();
-    window.lookupEntries = undefined;
+    replaceHostEntrySet(resultKey);
+    window.lookupEntries = firstEntry ? [firstEntry] : undefined;
     window.entryCount = count;
     resetAudioCandidateState();
     selectedDictionaries = {};
@@ -2504,7 +2582,7 @@ function buildKanjiEntry(data) {
 }
 
 function redirectKanji(data) {
-    sourceTextGeneration++;
+    lookupNavigationGeneration++;
     popupTermNavigator.reset();
     flushPendingHistoryRestore();
     resetDictionaryMediaObserver();
@@ -2518,7 +2596,7 @@ function redirectKanji(data) {
     const container = document.getElementById('entries-container');
     container.replaceChildren(buildKanjiEntry(data));
     applyHoshiPopupThemeOverrides(container);
-    requestAnimationFrame(() => popupGeometry.setScrollTop(0));
+    popupGeometry.setScrollTop(0);
 }
 
 function applySourceTextContext(context) {
@@ -2532,7 +2610,7 @@ function applySourceTextContext(context) {
 }
 
 function renderSourceText(sourceText, sentenceOffset = null) {
-    sourceTextGeneration++;
+    lookupNavigationGeneration++;
     const container = document.getElementById('search-text');
     if (!container) return;
     const entriesContainer = document.getElementById('entries-container');
@@ -2553,30 +2631,27 @@ function renderSourceText(sourceText, sentenceOffset = null) {
         event.stopPropagation();
         const index = event.target.dataset.index;
         if (index === undefined) return;
-        const generation = ++sourceTextGeneration;
         const start = Number(index);
-        const count = await webkit.messageHandlers.lookupRedirect.postMessage(chars.slice(start).join(''));
-        if (!count || generation !== sourceTextGeneration) return;
-        const entry = await webkit.messageHandlers.getEntry.postMessage(0);
-        if (generation !== sourceTextGeneration) return;
-        const scrollTop = popupGeometry.scrollTop();
-        redirect(count, scrollTop);
-        applySourceTextContext({
-            ...sourceTextContext,
-            matchStart: start,
-            matchLength: [...(entry?.matched || '')].length,
-            sentenceOffset: chars.slice(0, start).join('').length,
+        const query = chars.slice(start).join('');
+        await lookupRedirect(query, ({ count, firstEntry, resultKey }) => {
+            redirect(count, popupGeometry.scrollTop(), null, firstEntry, resultKey);
+            applySourceTextContext({
+                ...sourceTextContext,
+                matchStart: start,
+                matchLength: [...(firstEntry.matched || '')].length,
+                sentenceOffset: sourceText.length - query.length,
+            });
         });
     };
 }
 
-window.replacePopupResults = function(count, initialEntries, sourceText = null, sentenceOffset = null) {
+window.replacePopupResults = function(count, initialEntries, sourceText = null, sentenceOffset = null, waitForHostReveal = false, resultKey = null) {
     renderSourceText(sourceText, sentenceOffset);
     closeOverlay();
     popupTermNavigator.reset();
     flushPendingHistoryRestore();
     renderGeneration++;
-    replaceHostEntrySet();
+    replaceHostEntrySet(resultKey);
     backStack.length = 0;
     forwardStack.length = 0;
     window.lookupEntries = Array.isArray(initialEntries) && initialEntries.length ? initialEntries : undefined;
@@ -2589,7 +2664,7 @@ window.replacePopupResults = function(count, initialEntries, sourceText = null, 
         container.innerHTML = '';
     }
     window.hoshiPopupObserveContentReady?.();
-    window.renderPopup();
+    window.renderPopup(waitForHostReveal);
     requestAnimationFrame(() => {
         popupGeometry.setScrollTop(0);
     });
@@ -2612,15 +2687,15 @@ function renderedEntryCount(nodes) {
     return nodes.filter((node) => node?.dataset?.entryIndex !== undefined).length;
 }
 
-function hasRenderedEntry(container, index) {
-    return [...container.childNodes].some((node) => node?.dataset?.entryIndex === String(index));
+function renderedEntry(container, index) {
+    return [...container.childNodes].find((node) => node?.dataset?.entryIndex === String(index));
 }
 
 function restore(snapshot) {
-    sourceTextGeneration++;
+    lookupNavigationGeneration++;
     applySourceTextContext(snapshot.sourceTextContext);
     if (sourceTextContext) {
-        webkit.messageHandlers.sourceHistoryRestored.postMessage(sourceTextContext.sentenceOffset);
+        webkit.messageHandlers.sourceHistoryRestored.postMessage(sourceTextContext.sentenceOffset, hostResultKey);
     }
     renderGeneration++;
     popupTermNavigator.reset();
@@ -2628,8 +2703,8 @@ function restore(snapshot) {
     const container = document.getElementById('entries-container');
     const nodes = [...snapshot.nodes];
     activeEntrySetVersion = snapshot.entrySetVersion;
-    const shouldResumeRender = snapshot.entrySetVersion === hostEntrySetVersion
-        && snapshot.entryCount > renderedEntryCount(nodes);
+    const shouldResumeRender = nodes.some(node => pendingGlossaryIndexes.has(node))
+        || (snapshot.entrySetVersion === hostEntrySetVersion && snapshot.entryCount > renderedEntryCount(nodes));
     const shouldDeferOffscreenNodes = !shouldResumeRender && snapshot.scrollTop === 0 && nodes.length > 6;
     if (shouldDeferOffscreenNodes) {
         container.replaceChildren(...nodes.splice(0, 4));
@@ -2645,20 +2720,28 @@ function restore(snapshot) {
     resetAudioCandidateState();
     selectedDictionaries = {};
     applyHoshiPopupThemeOverrides(container);
-    requestAnimationFrame(() => {
+    // Kanji content is complete. A delayed restore could undo the first volume-key move.
+    if (container.children[0]?.classList.contains('kanji-entry')) {
         popupGeometry.setScrollTop(snapshot.scrollTop);
-    });
+    } else {
+        requestAnimationFrame(() => popupGeometry.setScrollTop(snapshot.scrollTop));
+    }
     if (shouldResumeRender) {
         window.renderPopup();
     }
 }
 
 function navigate(origin, destination) {
-    if (!origin.length) {
-        return;
+    if (origin.length) {
+        destination.push(snapshot());
+        restore(origin.pop());
     }
-    destination.push(snapshot());
-    restore(origin.pop());
+    // Publish the iframe's counts in the same message stream as redirects.
+    webkit.messageHandlers.historyNavigated.postMessage({
+        resultKey: hostResultKey,
+        backCount: backStack.length,
+        forwardCount: forwardStack.length,
+    });
 }
 
 window.navigateBack = () => navigate(backStack, forwardStack);
@@ -2690,13 +2773,13 @@ function isPopupInteractiveTapTarget(target) {
 function handlePopupTap(target, clientX, clientY) {
     const kanjiTarget = target?.closest('.kanji-char');
     if (kanjiTarget) {
-        const requestId = ++kanjiRedirectRequestId;
+        const navigation = ++lookupNavigationGeneration;
         const generation = renderGeneration;
         Promise.resolve(webkit.messageHandlers.kanjiRedirect.postMessage(kanjiTarget.textContent))
             .then((data) => {
-                if (!data || requestId !== kanjiRedirectRequestId || generation !== renderGeneration) return;
+                if (!data || navigation !== lookupNavigationGeneration || generation !== renderGeneration) return;
                 redirectKanji(data);
-                webkit.messageHandlers.kanjiRedirectCommitted?.postMessage(null);
+                webkit.messageHandlers.kanjiRedirectCommitted.postMessage(hostResultKey);
             });
         return true;
     }
@@ -2790,7 +2873,28 @@ function installPopupDocumentTapHandlers() {
 
 installPopupDocumentTapHandlers();
 
-window.renderPopup = function() {
+let finishPopupReveal = null;
+const POPUP_REVEAL_TIMEOUT_MS = 500;
+
+window.hoshiPopupRevealed = () => finishPopupReveal?.();
+
+function afterFirstPopupFrame() {
+    return new Promise(resolve => {
+        const finish = () => {
+            clearTimeout(timeout);
+            finishPopupReveal = null;
+            resolve();
+        };
+        const timeout = setTimeout(finish, POPUP_REVEAL_TIMEOUT_MS);
+        finishPopupReveal = finish;
+    }).then(() => new Promise(resolve => {
+        // Give the host a frame to paint before building more glossary DOM.
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+    }));
+}
+
+window.renderPopup = function(waitForHostReveal = false) {
+    finishPopupReveal?.();
     const container = document.getElementById('entries-container');
     if (!window.entryCount) {
         return;
@@ -2799,37 +2903,48 @@ window.renderPopup = function() {
 
     (async () => {
         for (let idx = 0; idx < window.entryCount; idx++) {
-            if (hasRenderedEntry(container, idx)) continue;
-            const entry = window.lookupEntries?.[idx] ?? await webkit.messageHandlers.getEntry.postMessage(idx);
+            let entryDiv = renderedEntry(container, idx);
+            if (entryDiv && !pendingGlossaryIndexes.has(entryDiv)) continue;
+            // A restored history entry can finish rendering from its cached data. Only the
+            // current host result set may fetch entries across the bridge.
+            const entry = window.lookupEntries?.[idx] ?? (activeEntrySetVersion === hostEntrySetVersion
+                ? await webkit.messageHandlers.getEntry.postMessage(idx, hostResultKey)
+                : null);
             if (generation !== renderGeneration) return;
             if (!entry) continue;
 
             window.lookupEntries ??= [];
             window.lookupEntries[idx] = entry;
 
-            if (idx > 0) {
-                container.appendChild(document.createElement('hr'));
+            const initialHostedEntry = waitForHostReveal && idx === 0 && !entryDiv;
+            if (!entryDiv) {
+                if (idx > 0) {
+                    container.appendChild(document.createElement('hr'));
+                }
+
+                entryDiv = el('div', {
+                    className: 'entry',
+                    'data-entry-index': idx,
+                });
+                entryDiv.appendChild(createEntryHeader(entry, idx));
+
+                if (window.audioEnableAutoplay && window.audioSources?.length && idx === 0) {
+                    playEntryAudio(idx);
+                }
+
+                const tags = createTags(entry);
+                if (tags) {
+                    entryDiv.appendChild(tags);
+                }
+
+                pendingGlossaryIndexes.set(entryDiv, 0);
+                container.appendChild(entryDiv);
+                popupTermNavigator.entryRendered();
+                if (!initialHostedEntry) {
+                    await new Promise(r => requestAnimationFrame(r));
+                    if (generation !== renderGeneration) return;
+                }
             }
-
-            const entryDiv = el('div', {
-                className: 'entry',
-                'data-entry-index': idx,
-            });
-            entryDiv.appendChild(createEntryHeader(entry, idx));
-
-            if (window.audioEnableAutoplay && window.audioSources?.length && idx === 0) {
-                playEntryAudio(idx);
-            }
-
-            const tags = createTags(entry);
-            if (tags) {
-                entryDiv.appendChild(tags);
-            }
-
-            container.appendChild(entryDiv);
-            popupTermNavigator.entryRendered();
-            await new Promise(r => requestAnimationFrame(r));
-            if (generation !== renderGeneration) return;
 
             const grouped = {};
             entry.glossaries.forEach(g => {
@@ -2841,12 +2956,16 @@ window.renderPopup = function() {
             });
 
             const dictNames = Object.keys(grouped);
-            for (let dictIdx = 0; dictIdx < dictNames.length; dictIdx++) {
+            for (let dictIdx = pendingGlossaryIndexes.get(entryDiv); dictIdx < dictNames.length; dictIdx++) {
                 entryDiv.appendChild(createGlossarySection(dictNames[dictIdx], grouped[dictNames[dictIdx]], dictIdx === 0, idx));
+                pendingGlossaryIndexes.set(entryDiv, dictIdx + 1);
                 applyHoshiPopupThemeOverrides(entryDiv);
-                await new Promise(r => requestAnimationFrame(r));
+                await (initialHostedEntry && dictIdx === 0
+                    ? afterFirstPopupFrame()
+                    : new Promise(r => requestAnimationFrame(r)));
                 if (generation !== renderGeneration) return;
             }
+            pendingGlossaryIndexes.delete(entryDiv);
         }
         if (generation !== renderGeneration) return;
 

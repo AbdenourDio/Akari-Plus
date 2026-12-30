@@ -73,8 +73,9 @@ val hostLibFileName = if (isWindowsHost) "hoshiepub.dll" else "libhoshiepub.$hos
 android {
     namespace = "moe.antimony.hoshi"
     ndkVersion = "29.0.14206865"
+    buildToolsVersion = "37.0.0"
     compileSdk {
-        version = release(36) {
+        version = release(37) {
             minorApiLevel = 1
         }
     }
@@ -85,8 +86,8 @@ android {
         applicationId = "io.github.abdenourdio.reader"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10500
-        versionName = "1.5.0"
+        versionCode = 10600
+        versionName = "1.6.0"
         releaseVersionCode?.let { versionCode = it }
         releaseVersionName?.let { versionName = it }
         buildConfigField("String", "BUILD_COMMIT_SHA", "\"$buildCommitSha\"")
@@ -130,6 +131,8 @@ android {
             isShrinkResources = true
             manifestPlaceholders["appLabel"] = "Hoshi+"
             ndk {
+                // Each release APK targets one ABI. CI publishes ARM builds, and debug also supports x86_64.
+                //noinspection ChromeOsAbiSupport
                 abiFilters += listOf(releaseAbi)
             }
             if (isReleaseSigningConfigured) {
@@ -155,6 +158,9 @@ android {
     }
     lint {
         disable += "DirectSystemCurrentTimeMillisUsage"
+        warningsAsErrors = true
+        // External releases should trigger a planned upgrade, not break a previously green build.
+        informational += setOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable", "OldTargetApi")
     }
     externalNativeBuild {
         cmake {
@@ -208,13 +214,13 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.serialization.protobuf)
-    implementation("net.java.dev.jna:jna:${libs.versions.jna.get()}@aar")
+    implementation(variantOf(libs.jna) { artifactType("aar") })
     ksp(libs.androidx.hilt.compiler)
     ksp(libs.google.dagger.hilt.android.compiler)
     testImplementation(libs.mockwebserver)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
-    testRuntimeOnly("net.java.dev.jna:jna:${libs.versions.jna.get()}@jar")
+    testRuntimeOnly(variantOf(libs.jna) { artifactType("jar") })
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)

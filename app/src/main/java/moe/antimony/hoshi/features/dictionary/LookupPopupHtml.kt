@@ -154,10 +154,12 @@ internal object LookupPopupHtml {
                         var nextMessageId = 1;
                         var pendingMessages = {};
                         function postMessage(name, body, id) {
+                            var popupId = window.popupId;
+                            if (!popupId) return;
                             try {
                                 window.parent.postMessage({
                                     source: 'hoshi-popup-iframe',
-                                    popupId: window.popupId || null,
+                                    popupId: popupId,
                                     name: name,
                                     id: id || null,
                                     body: body === undefined ? null : body
@@ -169,6 +171,7 @@ internal object LookupPopupHtml {
                         return {
                             postMessage: postMessage,
                             requestMessage: function(name, body) {
+                                if (!window.popupId) return Promise.resolve(null);
                                 return new Promise(function(resolve) {
                                     var id = String(nextMessageId++);
                                     pendingMessages[id] = resolve;
@@ -180,6 +183,11 @@ internal object LookupPopupHtml {
                                 if (!resolve) return;
                                 delete pendingMessages[id];
                                 resolve(result);
+                            },
+                            cancelPendingRequests: function() {
+                                var resolvers = Object.values(pendingMessages);
+                                pendingMessages = {};
+                                resolvers.forEach(resolve => resolve(null));
                             }
                         };
                     })();
@@ -190,18 +198,19 @@ internal object LookupPopupHtml {
                             tapOutside: { postMessage: function() { window.HoshiAndroidPopup.postMessage('tapOutside'); } },
                             swipeDismiss: { postMessage: function() { window.HoshiAndroidPopup.postMessage('swipeDismiss'); } },
                             playWordAudio: { postMessage: function(content) { window.HoshiAndroidPopup.postMessage('playWordAudio', content); } },
-                            shellReady: { postMessage: function() { window.HoshiAndroidPopup.postMessage('shellReady'); } },
                             contentReady: { postMessage: function() { window.HoshiAndroidPopup.postMessage('contentReady'); } },
                             popupScrolled: { postMessage: function() { window.HoshiAndroidPopup.postMessage('popupScrolled'); } },
                             mineEntry: { postMessage: function(content) { return window.HoshiAndroidPopup.requestMessage('mineEntry', content); } },
                             duplicateCheck: { postMessage: function(values) { return window.HoshiAndroidPopup.requestMessage('duplicateCheck', values); } },
                             showNotes: { postMessage: function(content) { return window.HoshiAndroidPopup.requestMessage('showNotes', content); } },
-                            getEntry: { postMessage: function(index) { return window.HoshiAndroidPopup.requestMessage('getEntry', index); } },
-                            lookupRedirect: { postMessage: function(query) { return window.HoshiAndroidPopup.requestMessage('lookupRedirect', query); } },
+                            getEntry: { postMessage: function(index, resultKey) { return window.HoshiAndroidPopup.requestMessage('getEntry', { index: index, resultKey: resultKey }); } },
+                            lookupRedirect: { postMessage: function(query, resultKey) { return window.HoshiAndroidPopup.requestMessage('lookupRedirect', { query: query, resultKey: resultKey }); } },
+                            lookupRedirectCommitted: { postMessage: function(resultKey) { window.HoshiAndroidPopup.postMessage('lookupRedirectCommitted', resultKey); } },
+                            historyNavigated: { postMessage: function(state) { window.HoshiAndroidPopup.postMessage('historyNavigated', state); } },
                             aiExplain: { postMessage: function(content) { return window.HoshiAndroidPopup.requestMessage('aiExplain', content); } },
-                            sourceHistoryRestored: { postMessage: function(offset) { window.HoshiAndroidPopup.postMessage('sourceHistoryRestored', { sentenceOffset: offset }); } },
+                            sourceHistoryRestored: { postMessage: function(offset, resultKey) { window.HoshiAndroidPopup.postMessage('sourceHistoryRestored', { sentenceOffset: offset, resultKey: resultKey }); } },
                             kanjiRedirect: { postMessage: function(kanji) { return window.HoshiAndroidPopup.requestMessage('kanjiRedirect', kanji); } },
-                            kanjiRedirectCommitted: { postMessage: function() { window.HoshiAndroidPopup.postMessage('kanjiRedirectCommitted'); } }
+                            kanjiRedirectCommitted: { postMessage: function(resultKey) { window.HoshiAndroidPopup.postMessage('kanjiRedirectCommitted', resultKey); } }
                         }
                     };
                     window.scanNonJapaneseText = ${normalizedSettings.scanNonJapaneseText};
@@ -222,7 +231,9 @@ internal object LookupPopupHtml {
                     window.disablePopupImageViewportMaxHeight = true;
                     window.audioEnableAutoplay = ${audioSettings.enableAutoplay};
                     window.audioPlaybackMode = "${audioSettings.playbackMode.rawValue}";
-                    window.needsAudio = ${ankiSettings.needsAudio};
+                    window.selectionPreview = "${ankiSettings.selectionPreview}";
+                    window.glossaryPreview = "${ankiSettings.glossaryPreview}";
+                    window.usesSelectedGlossary = ${ankiSettings.usesSelectedGlossary};
                     window.allowDupes = ${ankiSettings.allowDupes};
                     window.preventAccidentalDuplicates = ${ankiSettings.preventAccidentalDuplicates};
                     window.useAnkiConnect = ${ankiSettings.useAnkiConnect};
@@ -285,12 +296,13 @@ internal object LookupPopupHtml {
                             }
                             return !!container.querySelector('.entry .glossary-content');
                         }
+                        function stopObservingContentReady() {
+                            observer?.disconnect();
+                            observer = null;
+                        }
                         window.hoshiPopupObserveContentReady = function() {
                             posted = false;
-                            if (observer) {
-                                observer.disconnect();
-                                observer = null;
-                            }
+                            stopObservingContentReady();
                             if (hasRenderableContent()) {
                                 postReady();
                                 return;
@@ -298,8 +310,7 @@ internal object LookupPopupHtml {
                             observer = new MutationObserver(function() {
                                 if (hasRenderableContent()) {
                                     postReady();
-                                    observer.disconnect();
-                                    observer = null;
+                                    stopObservingContentReady();
                                 }
                             });
                             observer.observe(container, { childList: true, subtree: true });
@@ -308,14 +319,20 @@ internal object LookupPopupHtml {
                             }
                         };
                         window.addEventListener('message', function(event) {
-                            if (event.origin !== 'https://appassets.androidplatform.net') return;
+                            if (event.origin !== 'https://appassets.androidplatform.net' || event.source !== window.parent) return;
                             var message = event.data || {};
                             if (message.type === 'setPopupTheme') {
                                 window.setHoshiPopupTheme(message);
                                 return;
                             }
+                            if (message.type === 'refreshAnkiDuplicates') {
+                                if (window.popupId) window.refreshVisibleAnkiDuplicates?.();
+                                return;
+                            }
                             if (message.type === 'reply') {
-                                window.HoshiAndroidPopup.resolveMessage(message.id, message.body);
+                                if (window.popupId && message.popupId === window.popupId) {
+                                    window.HoshiAndroidPopup.resolveMessage(message.id, message.body);
+                                }
                                 return;
                             }
                             if (message.type === 'highlightSelection') {
@@ -326,12 +343,19 @@ internal object LookupPopupHtml {
                                 window.hoshiSelection?.clearSelection();
                                 return;
                             }
+                            if (message.type === 'popupRevealed') {
+                                if (message.popupId === window.popupId) {
+                                    window.hoshiPopupRevealed?.();
+                                }
+                                return;
+                            }
                             if (message.type === 'resetPopup') {
                                 window.popupId = null;
+                                stopObservingContentReady();
+                                window.HoshiAndroidPopup.cancelPendingRequests();
                                 closeOverlay();
                                 window.hoshiSelection?.clearSelection();
                                 window.resetPopupResults?.();
-                                requestAnimationFrame(window.hoshiPostPopupScrollState);
                                 return;
                             }
                             if (message.type === 'renderPopup') {
@@ -347,11 +371,11 @@ internal object LookupPopupHtml {
                                     }
                                 }
                                 if (window.replacePopupResults) {
-                                    window.replacePopupResults(window.entryCount, initialEntries, message.sourceText, message.sourceSentenceOffset);
+                                    window.replacePopupResults(window.entryCount, initialEntries, message.sourceText, message.sourceSentenceOffset, true, message.resultKey);
                                 } else {
                                     window.lookupEntries = initialEntries;
                                     window.hoshiPopupObserveContentReady?.();
-                                    window.renderPopup();
+                                    window.renderPopup(true);
                                 }
                                 requestAnimationFrame(window.hoshiPostPopupScrollState);
                                 return;
@@ -368,8 +392,6 @@ internal object LookupPopupHtml {
                                 window.navigatePopupTerm?.(message.direction);
                             }
                         });
-                        webkit.messageHandlers.shellReady.postMessage(null);
-                        requestAnimationFrame(window.hoshiPostPopupScrollState);
                     })();
                 </script>
             </body>
@@ -593,6 +615,9 @@ private fun ankiFormatsJson(settings: AnkiPopupSettings) = buildJsonArray {
             put("id", format.id)
             put("icon", format.icon.popupName)
             put("isValid", format.isValid)
+            if (format.needsAudio) put("needsAudio", true)
+            if (format.selectionFallbackNeedsAudio) put("selectionFallbackNeedsAudio", true)
+            if (format.glossaryFallbackNeedsAudio) put("glossaryFallbackNeedsAudio", true)
         })
     }
 }

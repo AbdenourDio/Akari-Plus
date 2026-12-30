@@ -35,8 +35,8 @@ import moe.antimony.hoshi.dictionary.DictionaryCategory
 import moe.antimony.hoshi.R
 import moe.antimony.hoshi.ui.UiText
 import moe.antimony.hoshi.ui.resolve
-import moe.antimony.hoshi.ui.ErrorDiagnosticEvents
 import moe.antimony.hoshi.features.audio.LocalAudioRepository
+import moe.antimony.hoshi.features.settings.SettingsLoadState
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
@@ -48,32 +48,175 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AnkiRepositoryBackendSelectionTest {
-    @Test fun addingNoteServiceFailureReachesPopupAndDiagnostics() = runBlocking {
-        assertTerminalServiceFailureVisible("addNote", expectedAdded = false)
+    @Test fun bothBackendsUseTheSameSelectionDefaultForMiningTagsDuplicateChecksAndNotes() = runBlocking {
+        val ruby = "<ruby>猫<rt>ねこ</rt></ruby>"
+        val raw = """{"expression":"猫","furigana":"$ruby","singleGlossaries":"{\"JMdict\":\"domestic cat\"}"}"""
+        val key = "$ruby domestic cat"
+        val deck = AnkiDeck(1L, "Default")
+        val model = AnkiNoteType(2L, "Basic", listOf("Front"))
+        val format = AnkiCardFormat(
+            id = "word", name = "Word", selectedDeckId = deck.id, selectedNoteTypeId = model.id,
+            fieldMappings = mapOf("Front" to "{furigana} {popup-selection-text}"),
+            tags = "{furigana} {popup-selection-text}",
+        )
+        for (kind in AnkiBackendKind.entries) {
+            val backend = RecordingBackend(duplicateKeys = setOf(key))
+            val settings = AnkiSettings(
+                backendKind = kind, cardFormats = listOf(format), ankiConnectUrl = "https://anki.example.com",
+                availableDecks = listOf(deck), availableNoteTypes = listOf(model), allowDupes = true,
+                popupSelectionTextFallback = "{bilingual-definition}",
+            )
+            val repository = repository(
+                backend = backend, ankiConnectBackendFactory = { _, _ -> backend },
+                settingsRepository = InMemoryAnkiSettingsRepository(settings),
+                loadTermDictionaries = { listOf(AnkiTermDictionary("JMdict", DictionaryCategory.Bilingual)) },
+            )
+            assertTrue(repository.mineEntry(raw, AnkiMiningContext(""), emptyList(), emptyList(), "word"))
+            val values = mapOf("{furigana}" to ruby, "{popup-selection-text}" to "", "selectionDetails" to raw)
+            if (kind == AnkiBackendKind.AnkiConnect) {
+                assertEquals(key, repository.queuedNotes.value.single().fields["Front"])
+                repository.sendQueuedNotes()
+            }
+            assertEquals(key, backend.lastFields["Front"])
+            assertEquals(setOf(ruby, "domestic_cat"), backend.lastTags)
+            assertEquals(true, repository.duplicateStates(values, emptyList(), emptyList())["word"])
+            assertTrue(repository.showNotes("word", values, emptyList(), emptyList()))
+            assertEquals(key, backend.lastOpenNotesKey)
+            val chosen = values + ("{popup-selection-text}" to "chosen")
+            assertEquals(false, repository.duplicateStates(chosen, emptyList(), emptyList())["word"])
+            assertTrue(repository.showNotes("word", chosen, emptyList(), emptyList()))
+            assertEquals("$ruby chosen", backend.lastOpenNotesKey)
+        }
     }
 
-    @Test fun openingNotesServiceFailureReachesPopupAndDiagnostics() = runBlocking {
-        assertTerminalServiceFailureVisible("guiBrowse", expectedAdded = false)
+    @Test fun configuredAnkiConnectMinesWithoutReachingTheServer() = runBlocking {
+        val deck = AnkiDeck(1, "Mining")
+        val model = AnkiNoteType(2, "Basic", listOf("Front"))
+        val settings = InMemoryAnkiSettingsRepository(AnkiSettings(
+            cardFormats = listOf(
+                AnkiCardFormat(
+                    id = "fixture", name = "Fixture",
+                    selectedDeckId = deck.id,
+                    selectedNoteTypeId = model.id,
+                    fieldMappings = mapOf("Front" to "{expression}"),
+                ),
+            ),
+            backendKind = AnkiBackendKind.AnkiConnect,
+            ankiConnectUrl = "https://anki.example.com",
+            availableDecks = listOf(deck),
+            availableNoteTypes = listOf(model),
+        ))
+        val backend = RecordingBackend(available = false)
+        val repository = repository(settingsRepository = settings, ankiConnectBackendFactory = { _, _ -> backend })
+        assertTrue(repository.mineEntry("""{"expression":"猫"}""", AnkiMiningContext(sentence = ""), emptyList(), emptyList(), formatId = "fixture"))
+        assertFalse(backend.addNoteCalled)
     }
 
-    @Test fun requestedSentenceMediaFailureReachesPopupAndDiagnostics() = runBlocking {
-        assertTerminalServiceFailureVisible("storeMediaFile", expectedAdded = false)
+    @Test fun foregroundConnectionCheckRestoresRemoteDuplicateLookupWithAnEmptyQueue() = runBlocking {
+        val backend = RecordingBackend(duplicate = true)
+        val repository = repository(settingsRepository = offlineSettings(), ankiConnectBackendFactory = { _, _ -> backend })
+        val values = mapOf("{expression}" to "猫")
+        assertEquals(AnkiDuplicateState(false, false), repository.popupDuplicateStates(values, emptyList(), emptyList())["fixture"])
+        assertFalse(repository.sendQueuedNotes(checkConnectionWhenEmpty = true))
+        assertEquals(AnkiDuplicateState(true, true), repository.popupDuplicateStates(values, emptyList(), emptyList())["fixture"])
     }
 
-    @Test fun synchronizationFailureKeepsAddedResultAndShowsOriginalWarning() = runBlocking {
-        assertTerminalServiceFailureVisible("sync", expectedAdded = true)
+    @Test fun sentenceFirstFieldMatchesTheQueuedCardAndPreventsDuplicateEnqueue() = runBlocking {
+        val repository = repository(settingsRepository = offlineSettings(mapOf("Front" to "{sentence}")))
+        val context = AnkiMiningContext("猫が好き。", sentenceOffset = 0)
+        val payload = """{"expression":"猫","matched":"猫"}"""
+        repeat(2) {
+            assertTrue(repository.mineEntry(payload, context, emptyList(), emptyList(), "fixture"))
+        }
+        assertEquals("<b>猫</b>が好き。", repository.queuedNotes.value.single().fields["Front"])
+        val values = mapOf("{expression}" to "猫", "{sentence}" to "猫").withAnkiMiningContext(context)
+        assertEquals(AnkiDuplicateState(true, false), repository.popupDuplicateStates(values, emptyList(), emptyList())["fixture"])
     }
 
-    @Test fun optionalCoverFailureKeepsAddedResultAndRecordsCause() = runBlocking {
-        assertTerminalServiceFailureVisible("storeMediaFile", expectedAdded = true, mediaTemplate = "{book-cover}", expectVisible = false)
+    @Test fun ambiguousSendRetriesAndAnExplicitDuplicateCompletesTheEntry() = runBlocking {
+        val settings = offlineSettings()
+        val attempts = mutableListOf<String>()
+        val backend = AnkiConnectBackend("https://anki.example.com", AnkiConnectTransport { _, body, _ ->
+            val request = Json.parseToJsonElement(body).jsonObject
+            when (val action = request.getValue("action").jsonPrimitive.content) {
+                "version" -> """{"result":6,"error":null}"""
+                "addNote" -> {
+                    val word = request.getValue("params").jsonObject.getValue("note").jsonObject
+                        .getValue("fields").jsonObject.getValue("Front").jsonPrimitive.content
+                    attempts += word
+                    when {
+                        word == "error" -> """{"result":null,"error":"model was deleted"}"""
+                        word == "ambiguous" && attempts.count { it == word } == 1 -> throw java.io.IOException("lost reply")
+                        word == "ambiguous" -> """{"result":null,"error":"cannot create note because it is a duplicate"}"""
+                        else -> """{"result":123,"error":null}"""
+                    }
+                }
+                else -> error(action)
+            }
+        })
+        val root = Files.createTempDirectory("hoshi-anki-queue-test").toFile()
+        val first = repository(settingsRepository = settings, ankiConnectBackendFactory = { _, _ -> backend }, cacheDir = root)
+        for (word in listOf("error", "ambiguous", "next")) {
+            assertTrue(first.mineEntry("""{"expression":"$word"}""", AnkiMiningContext(""), emptyList(), emptyList(), "fixture"))
+        }
+        assertTrue(first.sendQueuedNotes())
+        assertEquals(listOf("error", "ambiguous"), attempts)
+        assertEquals("model was deleted", first.queuedNotes.value.first().error)
+        assertTrue(first.queuedNotes.value[1].addStarted)
+
+        val reopened = repository(settingsRepository = settings, ankiConnectBackendFactory = { _, _ -> backend }, cacheDir = root)
+        assertFalse(reopened.sendQueuedNotes())
+        assertEquals(listOf("error", "ambiguous", "error", "ambiguous", "next"), attempts)
+        assertEquals(listOf("error"), reopened.queuedNotes.value.map { it.word })
     }
 
-    @Test fun optionalSasayakiAudioFailureKeepsAddedResultAndRecordsCause() = runBlocking {
-        assertTerminalServiceFailureVisible("storeMediaFile", expectedAdded = true, mediaTemplate = "{sasayaki-audio}", expectVisible = false)
+    @Test fun switchingDestinationDuringUploadStopsTheBatchAndMediaSurvivesUntilRemoval() = runBlocking {
+        val settings = offlineSettings(mapOf("Front" to "{expression}", "Audio" to "{sentence-audio}"))
+        val audio = Files.createTempFile("hoshi-queue-test", ".mp3").toFile().apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val recording = RecordingBackend()
+        val started = CompletableDeferred<Unit>()
+        val finish = CountDownLatch(1)
+        val backend = object : AnkiBackend by recording {
+            override fun addMediaFromBytes(bytes: ByteArray, preferredName: String, mimeType: String): String? {
+                started.complete(Unit)
+                check(finish.await(5, TimeUnit.SECONDS))
+                return recording.addMediaFromBytes(bytes, preferredName, mimeType)
+            }
+        }
+        val root = Files.createTempDirectory("hoshi-anki-queue-test").toFile()
+        val initial = repository(settingsRepository = settings, ankiConnectBackendFactory = { _, _ -> backend }, cacheDir = root)
+        assertTrue(initial.mineEntry("""{"expression":"猫"}""", AnkiMiningContext("猫", sentenceAudioPath = audio.path), emptyList(), emptyList(), "fixture"))
+        assertTrue(audio.delete())
+        val reopened = repository(settingsRepository = settings, ankiConnectBackendFactory = { _, _ -> backend }, cacheDir = root)
+        val first = async { reopened.sendQueuedNotes() }
+        try {
+            withTimeout(5_000) { started.await() }
+            assertFalse(reopened.sendQueuedNotes())
+            settings.update { it.copy(ankiConnectUrl = "https://other.example.com") }
+        } finally {
+            finish.countDown()
+        }
+        assertFalse(first.await())
+        assertFalse(recording.addNoteCalled)
+        assertEquals(listOf<Byte>(1, 2, 3), recording.lastMediaBytes.toList())
+        val note = reopened.queuedNotes.value.single()
+        assertFalse(reopened.sendQueuedNotes())
+        reopened.removeQueuedNote("default", note.id)
+        assertTrue(reopened.queuedNotes.value.isEmpty())
+        assertFalse(root.resolve("anki-connect-queue").resolve(note.id).exists())
     }
 
-    @Test fun optionalAudioFailureCannotHideRequiredSentenceAudioFailure() = runBlocking {
-        assertTerminalServiceFailureVisible("storeMediaFile", expectedAdded = false, mediaTemplate = "{sasayaki-audio} {sentence-audio}")
+    private fun offlineSettings(mappings: Map<String, String> = mapOf("Front" to "{expression}")): InMemoryAnkiSettingsRepository {
+        val deck = AnkiDeck(1, "Mining")
+        val model = AnkiNoteType(2, "Basic", listOf("Front", "Audio"))
+        return InMemoryAnkiSettingsRepository(AnkiSettings(
+            backendKind = AnkiBackendKind.AnkiConnect,
+            ankiConnectUrl = "https://anki.example.com",
+            availableDecks = listOf(deck),
+            availableNoteTypes = listOf(model),
+            cardFormats = listOf(AnkiCardFormat("fixture", "Fixture", selectedDeckId = deck.id,
+                selectedNoteTypeId = model.id, fieldMappings = mappings)),
+        ))
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -84,8 +227,8 @@ class AnkiRepositoryBackendSelectionTest {
         val original = kotlinx.coroutines.CancellationException("duplicate lookup cancelled")
         val backend = RecordingBackend(decks = listOf(deck), noteTypes = listOf(noteType), duplicateError = original)
         val settings = InMemoryAnkiSettingsRepository(AnkiSettings(
-            selectedDeckId = deck.id, selectedNoteTypeId = noteType.id,
-            availableDecks = listOf(deck), availableNoteTypes = listOf(noteType),
+            availableDecks = listOf(deck),
+            availableNoteTypes = listOf(noteType),
             cardFormats = listOf(AnkiCardFormat("fixture", "Fixture", selectedDeckId = deck.id,
                 selectedNoteTypeId = noteType.id, fieldMappings = mapOf("Front" to "{expression}"))),
         ))
@@ -96,76 +239,8 @@ class AnkiRepositoryBackendSelectionTest {
             val previous = parent.children.toSet()
             viewModel.duplicateStatesAsync(mapOf("{expression}" to "猫")) { callbacks++ }
             parent.children.filter { it !in previous }.toList().forEach { it.join() }
-            val previousSingle = parent.children.toSet()
-            viewModel.duplicateCheckAsync("猫") { callbacks++ }
-            parent.children.filter { it !in previousSingle }.toList().forEach { it.join() }
-
-            assertEquals(2, backend.duplicateCalls)
+            assertEquals(1, backend.duplicateCalls)
             assertEquals(0, callbacks)
-        } finally {
-            viewModel.viewModelScope.coroutineContext[Job]!!.cancelAndJoin()
-            Dispatchers.resetMain()
-        }
-    }
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private suspend fun assertTerminalServiceFailureVisible(
-        failedAction: String,
-        expectedAdded: Boolean,
-        mediaTemplate: String = "{sentence-audio}",
-        expectVisible: Boolean = true,
-    ) {
-        Dispatchers.setMain(Dispatchers.Unconfined)
-        val deck = AnkiDeck(1L, "Mining")
-        val noteType = AnkiNoteType(2L, "Basic", listOf("Front", "Audio"))
-        val mappings = if (failedAction == "storeMediaFile") mapOf("Front" to "{expression}", "Audio" to mediaTemplate) else mapOf("Front" to "{expression}")
-        val settings = InMemoryAnkiSettingsRepository(AnkiSettings(
-            backendKind = AnkiBackendKind.AnkiConnect,
-            ankiConnectUrl = "https://anki.example.com",
-            ankiConnectForceSync = failedAction == "sync",
-            availableDecks = listOf(deck), availableNoteTypes = listOf(noteType),
-            cardFormats = listOf(AnkiCardFormat("fixture", "Fixture", selectedDeckId = deck.id, selectedNoteTypeId = noteType.id, fieldMappings = mappings)),
-        ))
-        val backend = AnkiConnectBackend("https://anki.example.com", AnkiConnectTransport { _, body, _ ->
-            val action = kotlinx.serialization.json.Json.parseToJsonElement(body).jsonObject.getValue("action").jsonPrimitive.content
-            if (action == failedAction) """{"result":null,"error":"collection database is locked"}"""
-            else when (action) {
-                "version" -> """{"result":6,"error":null}"""
-                "deckNames" -> """{"result":["Mining"],"error":null}"""
-                "modelNames" -> """{"result":["Basic"],"error":null}"""
-                "modelFieldNames" -> """{"result":["Front","Audio"],"error":null}"""
-                else -> """{"result":123,"error":null}"""
-            }
-        })
-        val viewModel = AnkiViewModel(repository(settingsRepository = settings, ankiConnectBackendFactory = { _, _ -> backend }))
-        try {
-            ErrorDiagnosticEvents.buffer.drain()
-            val errors = mutableListOf<Throwable>()
-            val warnings = mutableListOf<Throwable>()
-            val result = kotlinx.coroutines.CompletableDeferred<Boolean>()
-            if (failedAction == "guiBrowse") {
-                viewModel.showNotesAsync("fixture", mapOf("{expression}" to "猫"), onError = { errors += it }) { result.complete(it) }
-            } else {
-                val file = Files.createTempFile("hoshi-sentence-audio", ".mp3").toFile().apply { writeBytes(byteArrayOf(1, 2)) }
-                viewModel.mineEntryAsync("fixture", """{"expression":"猫"}""",
-                    AnkiMiningContext("猫", coverPath = file.path, sasayakiAudioPath = file.path, sentenceAudioPath = file.path),
-                    onError = { errors += it }, onWarning = { warnings += it }) { result.complete(it) }
-            }
-
-            assertEquals(expectedAdded, kotlinx.coroutines.withTimeout(5_000) { result.await() })
-            assertEquals(if (expectVisible && failedAction != "sync") 1 else 0, errors.size)
-            assertEquals(if (failedAction == "sync") 1 else 0, warnings.size)
-            val visible = viewModel.uiState.value.errorMessage?.resolve({ id, _ ->
-                if (id == R.string.anki_sync_failed) "Anki sync" else "Anki action"
-            }, { _, _, _ -> "" })
-            if (expectVisible) {
-                assertEquals("${if (failedAction == "sync") "Anki sync" else "Anki action"}\ncollection database is locked", visible)
-                val original = (errors + warnings).single()
-                org.junit.Assert.assertSame(original, ErrorDiagnosticEvents.buffer.drain().firstOrNull { it.error === original }?.error)
-            } else {
-                org.junit.Assert.assertNull(visible)
-                assertTrue(ErrorDiagnosticEvents.buffer.drain().any { it.error?.message == "collection database is locked" })
-            }
         } finally {
             viewModel.viewModelScope.coroutineContext[Job]!!.cancelAndJoin()
             Dispatchers.resetMain()
@@ -218,17 +293,20 @@ class AnkiRepositoryBackendSelectionTest {
             dictionaryChangeVersions = changes,
         ))
         try {
-            val initial = viewModel.uiState.first { it.excludedDictionaries == listOf("Excluded [2026]") }
+            // Opening Settings alone must not subscribe to the dictionary mutation stream.
+            viewModel.uiState.first { it.settingsLoadState is SettingsLoadState.Loaded }
+            assertEquals(0, changes.subscriptionCount.value)
+            val initial = viewModel.popupUiState.first { it.excludedDictionaries == listOf("Excluded [2026]") }
             assertEquals(listOf("Excluded [2026]"), initial.popupSettings.excludedDictionaries)
 
             dictionaries = listOf(AnkiTermDictionary("Included", DictionaryCategory.Exclude))
             changes.value = 1L
-            val changed = viewModel.uiState.first { it.excludedDictionaries == listOf("Included") }
+            val changed = viewModel.popupUiState.first { it.excludedDictionaries == listOf("Included") }
             assertEquals(listOf("Included"), changed.popupSettings.excludedDictionaries)
 
             dictionaries = emptyList()
             settings.update { it.copy(selectedGlossaryFallback = "{glossary-first}") }
-            val reloaded = viewModel.uiState.first { it.excludedDictionaries.isEmpty() }
+            val reloaded = viewModel.popupUiState.first { it.excludedDictionaries.isEmpty() }
             assertEquals(emptyList<String>(), reloaded.popupSettings.excludedDictionaries)
         } finally {
             viewModel.viewModelScope.coroutineContext[Job]!!.cancelAndJoin()
@@ -276,6 +354,7 @@ class AnkiRepositoryBackendSelectionTest {
                 settingsRepository = InMemoryAnkiSettingsRepository(
                     AnkiSettings(
                         backendKind = kind,
+                        availableDecks = listOf(deck), availableNoteTypes = listOf(noteType),
                         ankiConnectUrl = "https://anki.example.com",
                         selectedGlossaryFallback = "{bilingual-definition}",
                         cardFormats = listOf(format, format.copy(id = "custom", tags = "custom\n{reading}")),
@@ -299,6 +378,7 @@ class AnkiRepositoryBackendSelectionTest {
                     noteTypes = emptyList(),
                     formatId = id,
                 ))
+                if (kind == AnkiBackendKind.AnkiConnect) repository.sendQueuedNotes()
                 assertEquals("backend=$kind format=$id", expected, active.lastTags)
                 assertEquals("hoshi book::My Book 食べる to eat to eat", active.lastFields["Back"])
                 assertFalse(inactive.addNoteCalled)
@@ -322,10 +402,15 @@ class AnkiRepositoryBackendSelectionTest {
                 backend = backend,
                 settingsRepository = InMemoryAnkiSettingsRepository(
                     AnkiSettings(
-                        selectedDeckId = 1L,
-                        selectedNoteTypeId = 2L,
-                        fieldMappings = mapOf("Front" to "{expression}"),
-                        tags = template,
+                        cardFormats = listOf(
+                            AnkiCardFormat(
+                                id = "fixture", name = "Fixture",
+                                selectedDeckId = 1L,
+                                selectedNoteTypeId = 2L,
+                                fieldMappings = mapOf("Front" to "{expression}"),
+                                tags = template,
+                            ),
+                        ),
                     ),
                 ),
             )
@@ -334,6 +419,7 @@ class AnkiRepositoryBackendSelectionTest {
                 context = AnkiMiningContext(sentence = "", documentTitle = title),
                 decks = emptyList(),
                 noteTypes = emptyList(),
+                formatId = "fixture",
             ))
             assertEquals("template=$template", expected, backend.lastTags)
         }
@@ -374,8 +460,8 @@ class AnkiRepositoryBackendSelectionTest {
         assertEquals(0, ankiDroid.fetchDecksCalls)
         assertEquals(1, ankiConnect.fetchDecksCalls)
         assertEquals("hoshi-secret", capturedApiKey)
-        assertEquals(10L, settingsRepository.current.selectedDeckId)
-        assertEquals(20L, settingsRepository.current.selectedNoteTypeId)
+        assertEquals(10L, settingsRepository.current.cardFormats.single().selectedDeckId)
+        assertEquals(20L, settingsRepository.current.cardFormats.single().selectedNoteTypeId)
     }
 
     @Test
@@ -432,16 +518,21 @@ class AnkiRepositoryBackendSelectionTest {
             backend = ankiDroid,
             settingsRepository = InMemoryAnkiSettingsRepository(
                 AnkiSettings(
+                    cardFormats = listOf(
+                        AnkiCardFormat(
+                            id = "fixture", name = "Fixture",
+                            selectedDeckId = deck.id,
+                            selectedDeckName = deck.name,
+                            selectedNoteTypeId = noteType.id,
+                            selectedNoteTypeName = noteType.name,
+                            fieldMappings = mapOf("Expression" to "{expression}"),
+                        ),
+                    ),
                     backendKind = AnkiBackendKind.AnkiConnect,
                     ankiConnectUrl = "https://anki.example.com",
                     ankiConnectForceSync = true,
-                    selectedDeckId = deck.id,
-                    selectedDeckName = deck.name,
-                    selectedNoteTypeId = noteType.id,
-                    selectedNoteTypeName = noteType.name,
                     availableDecks = listOf(deck),
                     availableNoteTypes = listOf(noteType),
-                    fieldMappings = mapOf("Expression" to "{expression}"),
                 ),
             ),
             ankiConnectBackendFactory = { _, _ -> ankiConnect },
@@ -453,9 +544,11 @@ class AnkiRepositoryBackendSelectionTest {
                 context = AnkiMiningContext(sentence = "パンを食べる。"),
                 decks = emptyList(),
                 noteTypes = emptyList(),
+                formatId = "fixture",
             ),
         )
 
+        repository.sendQueuedNotes()
         assertFalse(ankiDroid.addNoteCalled)
         assertTrue(ankiConnect.addNoteCalled)
         assertEquals(1, ankiConnect.syncCalls)
@@ -470,13 +563,18 @@ class AnkiRepositoryBackendSelectionTest {
             backend = backend,
             settingsRepository = InMemoryAnkiSettingsRepository(
                 AnkiSettings(
-                    selectedDeckId = deck.id,
-                    selectedDeckName = deck.name,
-                    selectedNoteTypeId = noteType.id,
-                    selectedNoteTypeName = noteType.name,
+                    cardFormats = listOf(
+                        AnkiCardFormat(
+                            id = "fixture", name = "Fixture",
+                            selectedDeckId = deck.id,
+                            selectedDeckName = deck.name,
+                            selectedNoteTypeId = noteType.id,
+                            selectedNoteTypeName = noteType.name,
+                            fieldMappings = mapOf("Front" to "{bilingual-definition}"),
+                        ),
+                    ),
                     availableDecks = listOf(deck),
                     availableNoteTypes = listOf(noteType),
-                    fieldMappings = mapOf("Front" to "{bilingual-definition}"),
                 ),
             ),
             loadTermDictionaries = {
@@ -490,6 +588,7 @@ class AnkiRepositoryBackendSelectionTest {
                 context = AnkiMiningContext(sentence = "言葉を調べる。"),
                 decks = emptyList(),
                 noteTypes = emptyList(),
+                formatId = "fixture",
             ),
         )
 
@@ -516,11 +615,16 @@ class AnkiRepositoryBackendSelectionTest {
             backend = backend,
             settingsRepository = InMemoryAnkiSettingsRepository(
                 AnkiSettings(
-                    selectedDeckId = deck.id,
-                    selectedDeckName = deck.name,
-                    selectedNoteTypeId = noteType.id,
-                    selectedNoteTypeName = noteType.name,
-                    fieldMappings = mapOf("Front" to "{monolingual-definition}"),
+                    cardFormats = listOf(
+                        AnkiCardFormat(
+                            id = "fixture", name = "Fixture",
+                            selectedDeckId = deck.id,
+                            selectedDeckName = deck.name,
+                            selectedNoteTypeId = noteType.id,
+                            selectedNoteTypeName = noteType.name,
+                            fieldMappings = mapOf("Front" to "{monolingual-definition}"),
+                        ),
+                    ),
                 ),
             ),
             loadTermDictionaries = { currentDictionaries },
@@ -532,6 +636,7 @@ class AnkiRepositoryBackendSelectionTest {
                 context = AnkiMiningContext(sentence = "言葉を調べる。"),
                 decks = emptyList(),
                 noteTypes = emptyList(),
+                formatId = "fixture",
             ),
         )
 
@@ -547,15 +652,20 @@ class AnkiRepositoryBackendSelectionTest {
             backend = ankiDroid,
             settingsRepository = InMemoryAnkiSettingsRepository(
                 AnkiSettings(
+                    cardFormats = listOf(
+                        AnkiCardFormat(
+                            id = "fixture", name = "Fixture",
+                            selectedDeckId = deck.id,
+                            selectedDeckName = deck.name,
+                            selectedNoteTypeId = noteType.id,
+                            selectedNoteTypeName = noteType.name,
+                            fieldMappings = mapOf("Expression" to "{expression}"),
+                        ),
+                    ),
                     backendKind = AnkiBackendKind.AnkiDroid,
                     ankiDroidForceSync = true,
-                    selectedDeckId = deck.id,
-                    selectedDeckName = deck.name,
-                    selectedNoteTypeId = noteType.id,
-                    selectedNoteTypeName = noteType.name,
                     availableDecks = listOf(deck),
                     availableNoteTypes = listOf(noteType),
-                    fieldMappings = mapOf("Expression" to "{expression}"),
                 ),
             ),
         )
@@ -566,6 +676,7 @@ class AnkiRepositoryBackendSelectionTest {
                 context = AnkiMiningContext(sentence = "パンを食べる。"),
                 decks = emptyList(),
                 noteTypes = emptyList(),
+                formatId = "fixture",
             ),
         )
 
@@ -582,15 +693,20 @@ class AnkiRepositoryBackendSelectionTest {
             backend = ankiDroid,
             settingsRepository = InMemoryAnkiSettingsRepository(
                 AnkiSettings(
+                    cardFormats = listOf(
+                        AnkiCardFormat(
+                            id = "fixture", name = "Fixture",
+                            selectedDeckId = deck.id,
+                            selectedDeckName = deck.name,
+                            selectedNoteTypeId = noteType.id,
+                            selectedNoteTypeName = noteType.name,
+                            fieldMappings = mapOf("Expression" to "{expression}"),
+                        ),
+                    ),
                     backendKind = AnkiBackendKind.AnkiDroid,
                     ankiDroidForceSync = false,
-                    selectedDeckId = deck.id,
-                    selectedDeckName = deck.name,
-                    selectedNoteTypeId = noteType.id,
-                    selectedNoteTypeName = noteType.name,
                     availableDecks = listOf(deck),
                     availableNoteTypes = listOf(noteType),
-                    fieldMappings = mapOf("Expression" to "{expression}"),
                 ),
             ),
         )
@@ -601,6 +717,7 @@ class AnkiRepositoryBackendSelectionTest {
                 context = AnkiMiningContext(sentence = "パンを食べる。"),
                 decks = emptyList(),
                 noteTypes = emptyList(),
+                formatId = "fixture",
             ),
         )
 
@@ -621,15 +738,20 @@ class AnkiRepositoryBackendSelectionTest {
             backend = ankiDroid,
             settingsRepository = InMemoryAnkiSettingsRepository(
                 AnkiSettings(
+                    cardFormats = listOf(
+                        AnkiCardFormat(
+                            id = "fixture", name = "Fixture",
+                            selectedDeckId = deck.id,
+                            selectedDeckName = deck.name,
+                            selectedNoteTypeId = noteType.id,
+                            selectedNoteTypeName = noteType.name,
+                            fieldMappings = mapOf("Expression" to "{expression}"),
+                        ),
+                    ),
                     backendKind = AnkiBackendKind.AnkiDroid,
                     ankiDroidForceSync = true,
-                    selectedDeckId = deck.id,
-                    selectedDeckName = deck.name,
-                    selectedNoteTypeId = noteType.id,
-                    selectedNoteTypeName = noteType.name,
                     availableDecks = listOf(deck),
                     availableNoteTypes = listOf(noteType),
-                    fieldMappings = mapOf("Expression" to "{expression}"),
                 ),
             ),
         )
@@ -640,6 +762,7 @@ class AnkiRepositoryBackendSelectionTest {
                 context = AnkiMiningContext(sentence = "パンを食べる。"),
                 decks = emptyList(),
                 noteTypes = emptyList(),
+                formatId = "fixture",
             ),
         )
 
@@ -661,12 +784,18 @@ class AnkiRepositoryBackendSelectionTest {
             backend = ankiDroid,
             settingsRepository = InMemoryAnkiSettingsRepository(
                 AnkiSettings(
+                    cardFormats = listOf(
+                        AnkiCardFormat(
+                            id = "fixture", name = "Fixture",
+                            fieldMappings = mapOf("Expression" to "{expression}"),
+                            selectedDeckId = deck.id,
+                            selectedDeckName = deck.name,
+                            selectedNoteTypeId = noteType.id,
+                            selectedNoteTypeName = noteType.name,
+                        ),
+                    ),
                     backendKind = AnkiBackendKind.AnkiConnect,
                     ankiConnectUrl = "https://anki.example.com",
-                    selectedDeckId = deck.id,
-                    selectedDeckName = deck.name,
-                    selectedNoteTypeId = noteType.id,
-                    selectedNoteTypeName = noteType.name,
                     availableDecks = listOf(deck),
                     availableNoteTypes = listOf(noteType),
                 ),
@@ -674,7 +803,10 @@ class AnkiRepositoryBackendSelectionTest {
             ankiConnectBackendFactory = { _, _ -> ankiConnect },
         )
 
-        assertTrue(repository.isDuplicate("食べる", decks = emptyList(), noteTypes = emptyList()))
+        assertEquals(
+            mapOf("fixture" to true),
+            repository.duplicateStates(mapOf("{expression}" to "食べる"), decks = emptyList(), noteTypes = emptyList()),
+        )
 
         assertEquals(0, ankiDroid.duplicateCalls)
         assertEquals(1, ankiConnect.duplicateCalls)
@@ -860,18 +992,23 @@ class AnkiRepositoryBackendSelectionTest {
         val repository = repository(
             settingsRepository = InMemoryAnkiSettingsRepository(
                 AnkiSettings(
+                    cardFormats = listOf(
+                        AnkiCardFormat(
+                            id = "fixture", name = "Fixture",
+                            selectedDeckId = deck.id,
+                            selectedDeckName = deck.name,
+                            selectedNoteTypeId = noteType.id,
+                            selectedNoteTypeName = noteType.name,
+                            fieldMappings = mapOf(
+                                "Expression" to "{expression}",
+                                "Cover" to "{book-cover}",
+                            ),
+                        ),
+                    ),
                     backendKind = AnkiBackendKind.AnkiConnect,
                     ankiConnectUrl = "https://anki.example.com",
-                    selectedDeckId = deck.id,
-                    selectedDeckName = deck.name,
-                    selectedNoteTypeId = noteType.id,
-                    selectedNoteTypeName = noteType.name,
                     availableDecks = listOf(deck),
                     availableNoteTypes = listOf(noteType),
-                    fieldMappings = mapOf(
-                        "Expression" to "{expression}",
-                        "Cover" to "{book-cover}",
-                    ),
                 ),
             ),
             ankiConnectBackendFactory = { _, _ -> ankiConnect },
@@ -886,16 +1023,18 @@ class AnkiRepositoryBackendSelectionTest {
                 ),
                 decks = emptyList(),
                 noteTypes = emptyList(),
+                formatId = "fixture",
             ),
         )
 
+        repository.sendQueuedNotes()
         assertEquals(1, ankiConnect.addMediaFromBytesCalls)
         assertEquals(byteArrayOf(1, 2, 3).toList(), ankiConnect.lastMediaBytes.toList())
         assertEquals("<img src=\"hoshi_cover_7037807198c22a7d2b0807371d763779a84fdfcf.png\">", ankiConnect.lastFields["Cover"])
     }
 
     @Test
-    fun cancellingMiningDuringCoverLookupStopsBeforeUploadingOrAddingNote() = runBlocking {
+    fun cancellingSendDuringCoverLookupStopsBeforeUploadingOrAddingNote() = runBlocking {
         val deck = AnkiDeck(10L, "Mining")
         val noteType = AnkiNoteType(20L, "Basic", listOf("Front", "Cover"))
         val cover = Files.createTempFile("hoshi-cover", ".png").toFile().apply { writeBytes(byteArrayOf(1, 2, 3)) }
@@ -918,23 +1057,30 @@ class AnkiRepositoryBackendSelectionTest {
         val repository = repository(
             settingsRepository = InMemoryAnkiSettingsRepository(
                 AnkiSettings(
+                    cardFormats = listOf(
+                        AnkiCardFormat(
+                            id = "fixture", name = "Fixture",
+                            selectedDeckId = deck.id,
+                            selectedNoteTypeId = noteType.id,
+                            fieldMappings = mapOf("Front" to "{expression}", "Cover" to "{book-cover}"),
+                        ),
+                    ),
                     backendKind = AnkiBackendKind.AnkiConnect,
                     ankiConnectUrl = "https://anki.example.com",
-                    selectedDeckId = deck.id,
-                    selectedNoteTypeId = noteType.id,
-                    fieldMappings = mapOf("Front" to "{expression}", "Cover" to "{book-cover}"),
+                    availableDecks = listOf(deck),
+                    availableNoteTypes = listOf(noteType),
                 ),
             ),
             ankiConnectBackendFactory = { _, _ -> backend },
         )
-        val mining = launch {
-            repository.mineEntry(
+        assertTrue(repository.mineEntry(
                 rawPayload = """{"expression":"食べる"}""",
                 context = AnkiMiningContext(sentence = "", coverPath = cover.path),
                 decks = listOf(deck),
                 noteTypes = listOf(noteType),
-            )
-        }
+            formatId = "fixture",
+        ))
+        val mining = launch { repository.sendQueuedNotes() }
         try {
             withTimeout(5_000) { lookupStarted.await() }
             mining.cancel()
@@ -944,6 +1090,7 @@ class AnkiRepositoryBackendSelectionTest {
             cover.delete()
         }
         assertEquals(listOf("version", "getMediaFilesNames"), actions)
+        assertEquals(1, repository.queuedNotes.value.size)
     }
 
     @Test
@@ -954,19 +1101,24 @@ class AnkiRepositoryBackendSelectionTest {
         val repository = repository(
             settingsRepository = InMemoryAnkiSettingsRepository(
                 AnkiSettings(
+                    cardFormats = listOf(
+                        AnkiCardFormat(
+                            id = "fixture", name = "Fixture",
+                            selectedDeckId = deck.id,
+                            selectedDeckName = deck.name,
+                            selectedNoteTypeId = noteType.id,
+                            selectedNoteTypeName = noteType.name,
+                            fieldMappings = mapOf(
+                                "Expression" to "{expression}",
+                                "Front" to "{expression}",
+                                "Back" to "{glossary-first}",
+                            ),
+                        ),
+                    ),
                     backendKind = AnkiBackendKind.AnkiConnect,
                     ankiConnectUrl = "https://anki.example.com",
-                    selectedDeckId = deck.id,
-                    selectedDeckName = deck.name,
-                    selectedNoteTypeId = noteType.id,
-                    selectedNoteTypeName = noteType.name,
                     availableDecks = listOf(deck),
                     availableNoteTypes = listOf(noteType),
-                    fieldMappings = mapOf(
-                        "Expression" to "{expression}",
-                        "Front" to "{expression}",
-                        "Back" to "{glossary-first}",
-                    ),
                 ),
             ),
             ankiConnectBackendFactory = { _, _ -> ankiConnect },
@@ -978,9 +1130,11 @@ class AnkiRepositoryBackendSelectionTest {
                 context = AnkiMiningContext(sentence = "パンを食べる。"),
                 decks = emptyList(),
                 noteTypes = emptyList(),
+                formatId = "fixture",
             ),
         )
 
+        repository.sendQueuedNotes()
         assertEquals(mapOf("Front" to "食べる", "Back" to "eat"), ankiConnect.lastFields)
     }
 
@@ -993,18 +1147,23 @@ class AnkiRepositoryBackendSelectionTest {
         val repository = repository(
             settingsRepository = InMemoryAnkiSettingsRepository(
                 AnkiSettings(
+                    cardFormats = listOf(
+                        AnkiCardFormat(
+                            id = "fixture", name = "Fixture",
+                            selectedDeckId = deck.id,
+                            selectedDeckName = deck.name,
+                            selectedNoteTypeId = noteType.id,
+                            selectedNoteTypeName = noteType.name,
+                            fieldMappings = mapOf(
+                                "Front" to "{expression}",
+                                "Picture" to "{book-cover}",
+                            ),
+                        ),
+                    ),
                     backendKind = AnkiBackendKind.AnkiConnect,
                     ankiConnectUrl = "https://anki.example.com",
-                    selectedDeckId = deck.id,
-                    selectedDeckName = deck.name,
-                    selectedNoteTypeId = noteType.id,
-                    selectedNoteTypeName = noteType.name,
                     availableDecks = listOf(deck),
                     availableNoteTypes = listOf(noteType),
-                    fieldMappings = mapOf(
-                        "Front" to "{expression}",
-                        "Picture" to "{book-cover}",
-                    ),
                 ),
             ),
             ankiConnectBackendFactory = { _, _ -> ankiConnect },
@@ -1019,9 +1178,11 @@ class AnkiRepositoryBackendSelectionTest {
                 ),
                 decks = emptyList(),
                 noteTypes = emptyList(),
+                formatId = "fixture",
             ),
         )
 
+        repository.sendQueuedNotes()
         assertEquals(0, ankiConnect.addMediaFromBytesCalls)
         assertEquals(mapOf("Front" to "食べる"), ankiConnect.lastFields)
     }
@@ -1037,15 +1198,20 @@ class AnkiRepositoryBackendSelectionTest {
         val repository = repository(
             settingsRepository = InMemoryAnkiSettingsRepository(
                 AnkiSettings(
+                    cardFormats = listOf(
+                        AnkiCardFormat(
+                            id = "fixture", name = "Fixture",
+                            selectedDeckId = deck.id,
+                            selectedDeckName = deck.name,
+                            selectedNoteTypeId = noteType.id,
+                            selectedNoteTypeName = noteType.name,
+                            fieldMappings = mapOf("Expression" to "{expression}"),
+                        ),
+                    ),
                     backendKind = AnkiBackendKind.AnkiConnect,
                     ankiConnectUrl = "https://anki.example.com",
-                    selectedDeckId = deck.id,
-                    selectedDeckName = deck.name,
-                    selectedNoteTypeId = noteType.id,
-                    selectedNoteTypeName = noteType.name,
                     availableDecks = listOf(deck),
                     availableNoteTypes = listOf(noteType),
-                    fieldMappings = mapOf("Expression" to "{expression}"),
                 ),
             ),
             ankiConnectBackendFactory = { _, _ -> ankiConnect },
@@ -1062,11 +1228,51 @@ class AnkiRepositoryBackendSelectionTest {
                 ),
                 decks = emptyList(),
                 noteTypes = emptyList(),
+                formatId = "fixture",
             ),
         )
 
+        repository.sendQueuedNotes()
         assertEquals(0, ankiConnect.addMediaFromBytesCalls)
         assertEquals(mapOf("Expression" to "食べる"), ankiConnect.lastFields)
+    }
+
+    @Test fun linkedLookupSuppliesImagesWithoutChangingTheAnkiDeckOrTemplate() = runBlocking {
+        val deck = AnkiDeck(10L, "Active deck")
+        val type = AnkiNoteType(20L, "Basic", listOf("Front", "Back"))
+        val settings = InMemoryAnkiSettingsRepository(AnkiSettings(
+            backendKind = AnkiBackendKind.AnkiConnect,
+            ankiConnectUrl = "https://anki.example.com",
+            availableDecks = listOf(deck),
+            availableNoteTypes = listOf(type),
+            cardFormats = listOf(AnkiCardFormat(
+                "fixture", "Fixture", selectedDeckId = deck.id, selectedNoteTypeId = type.id,
+                fieldMappings = mapOf("Front" to "{expression}", "Back" to "{glossary}"),
+            )),
+        ))
+        val backend = RecordingBackend()
+        val repository = repository(
+            settingsRepository = settings,
+            ankiConnectBackendFactory = { _, _ -> backend },
+            loadDictionaryMedia = { throw AssertionError("The active profile does not own this lookup") },
+        )
+        val image = DictionaryMedia("English", "cat.png", "hoshi_dict_0.png")
+        val payload = buildJsonObject {
+            put("expression", "cat")
+            put("glossary", """<img src="${image.filename}">""")
+            put("dictionaryMedia", Json.encodeToString(listOf(image, image.copy(filename = "unused.png"))))
+        }.toString()
+        val reads = mutableListOf<DictionaryMedia>()
+        val context = AnkiMiningContext("cat", loadDictionaryMedia = {
+            reads += it
+            byteArrayOf(1, 2, 3)
+        })
+        assertTrue(repository.mineEntry(payload, context, emptyList(), emptyList(), "fixture"))
+        repository.sendQueuedNotes()
+        assertEquals(listOf(image), reads)
+        assertEquals(deck, backend.lastDeck)
+        assertEquals(listOf<Byte>(1, 2, 3), backend.lastMediaBytes.toList())
+        assertEquals(mapOf("Front" to "cat", "Back" to """<img src="${backend.lastMediaName}">"""), backend.lastFields)
     }
 
     @Test
@@ -1075,10 +1281,17 @@ class AnkiRepositoryBackendSelectionTest {
         val noteType = AnkiNoteType(20L, "Basic", listOf("Front", "Back"))
         val settings = InMemoryAnkiSettingsRepository(
             AnkiSettings(
+                cardFormats = listOf(
+                    AnkiCardFormat(
+                        id = "fixture", name = "Fixture",
+                        selectedDeckId = deck.id,
+                        selectedNoteTypeId = noteType.id,
+                    ),
+                ),
                 backendKind = AnkiBackendKind.AnkiConnect,
                 ankiConnectUrl = "https://anki.example.com",
-                selectedDeckId = deck.id,
-                selectedNoteTypeId = noteType.id,
+                availableDecks = listOf(deck),
+                availableNoteTypes = listOf(noteType),
             ),
         )
         val included = DictionaryMedia("Included", "included.png", "hoshi_dict_0.png")
@@ -1136,8 +1349,9 @@ class AnkiRepositoryBackendSelectionTest {
             mapOf("Front" to "{expression}", "Back" to "{selected-glossary}"),
             mapOf("Front" to "{expression}", "Removed" to "{selected-glossary}"),
         )) {
-            settings.update { it.copy(fieldMappings = mappings) }
-            assertTrue(repository.mineEntry(payload, AnkiMiningContext(sentence = ""), listOf(deck), listOf(noteType)))
+            settings.update { it.updateCardFormat("fixture") { format -> format.copy(fieldMappings = mappings) } }
+            assertTrue(repository.mineEntry(payload, AnkiMiningContext(sentence = ""), listOf(deck), listOf(noteType), formatId = "fixture"))
+            repository.sendQueuedNotes()
         }
 
         assertEquals(listOf(included, excluded), reads)
@@ -1157,6 +1371,49 @@ class AnkiRepositoryBackendSelectionTest {
     }
 
     @Test
+    fun selectedDictionaryAndPopupTextIndependentlySuppressMediaFallbackExports() = runBlocking {
+        val deck = AnkiDeck(10L, "Mining")
+        val type = AnkiNoteType(20L, "Basic", listOf("Front", "Media"))
+        val backend = RecordingBackend(decks = listOf(deck), noteTypes = listOf(type))
+        val settings = AnkiSettings(
+            cardFormats = listOf(AnkiCardFormat(
+                id = "word", name = "Word", selectedDeckId = deck.id, selectedNoteTypeId = type.id,
+                fieldMappings = mapOf("Front" to "{expression}", "Media" to "{selected-glossary-no-dictionary} {popup-selection-text}"),
+            )),
+            popupSelectionTextFallback = "{audio}",
+            selectedGlossaryFallback = "{sentence-audio}",
+            backendKind = AnkiBackendKind.AnkiConnect,
+            ankiConnectUrl = "https://anki.example.com",
+            availableDecks = listOf(deck),
+            availableNoteTypes = listOf(type),
+        )
+        val repository = repository(
+            settingsRepository = InMemoryAnkiSettingsRepository(settings),
+            ankiConnectBackendFactory = { _, _ -> backend },
+        )
+        val word = Files.createTempFile("hoshi-word", ".mp3").also { Files.write(it, byteArrayOf(3)) }
+        val clip = Files.createTempFile("hoshi-sasayaki", ".aac").also { Files.write(it, byteArrayOf(2)) }
+        try {
+            val selected = """{"expression":"猫","audio":"${word.toUri()}","selectedDictionary":"Dict","singleGlossaries":"{\"Dict\":\"cat\"}","popupSelectionText":"selected"}"""
+            val empty = """{"expression":"犬","audio":"${word.toUri()}"}"""
+            val context = AnkiMiningContext(sentence = "猫です。")
+            assertTrue(repository.mineEntry(selected, context, emptyList(), emptyList(), "word"))
+            repository.sendQueuedNotes()
+            assertEquals("cat selected", backend.lastFields["Media"])
+            assertEquals(0, backend.addMediaFromBytesCalls)
+            assertFalse(repository.mineEntry(empty, context, emptyList(), emptyList(), "word"))
+            assertTrue(repository.mineEntry(empty, context.copy(sentenceAudioPath = clip.toString()), emptyList(), emptyList(), "word"))
+            repository.sendQueuedNotes()
+            assertEquals(2, backend.addMediaFromBytesCalls)
+            assertTrue(backend.lastFields.getValue("Media").contains("hoshi_audio_"))
+            assertTrue(backend.lastFields.getValue("Media").contains("hoshi_sasayaki_"))
+        } finally {
+            Files.deleteIfExists(word)
+            Files.deleteIfExists(clip)
+        }
+    }
+
+    @Test
     fun mineEntryStoresAudioMediaReferencedInsideFieldTemplates() = runBlocking {
         val deck = AnkiDeck(10L, "Mining")
         val noteType = AnkiNoteType(20L, "Basic", listOf("Media"))
@@ -1166,15 +1423,20 @@ class AnkiRepositoryBackendSelectionTest {
         val repository = repository(
             settingsRepository = InMemoryAnkiSettingsRepository(
                 AnkiSettings(
+                    cardFormats = listOf(
+                        AnkiCardFormat(
+                            id = "fixture", name = "Fixture",
+                            selectedDeckId = deck.id,
+                            selectedDeckName = deck.name,
+                            selectedNoteTypeId = noteType.id,
+                            selectedNoteTypeName = noteType.name,
+                            fieldMappings = mapOf("Media" to "{audio} {sasayaki-audio} {sentence-audio}"),
+                        ),
+                    ),
                     backendKind = AnkiBackendKind.AnkiConnect,
                     ankiConnectUrl = "https://anki.example.com",
-                    selectedDeckId = deck.id,
-                    selectedDeckName = deck.name,
-                    selectedNoteTypeId = noteType.id,
-                    selectedNoteTypeName = noteType.name,
                     availableDecks = listOf(deck),
                     availableNoteTypes = listOf(noteType),
-                    fieldMappings = mapOf("Media" to "{audio} {sasayaki-audio} {sentence-audio}"),
                 ),
             ),
             ankiConnectBackendFactory = { _, _ -> ankiConnect },
@@ -1190,9 +1452,11 @@ class AnkiRepositoryBackendSelectionTest {
                 ),
                 decks = emptyList(),
                 noteTypes = emptyList(),
+                formatId = "fixture",
             ),
         )
 
+        repository.sendQueuedNotes()
         assertEquals(2, ankiConnect.addMediaFromBytesCalls)
         assertTrue(ankiConnect.lastFields.getValue("Media").contains("hoshi_audio_"))
         assertTrue(ankiConnect.lastFields.getValue("Media").contains("hoshi_sasayaki_c4ea21bb365bbeeaf5f2c654883e56d11e43c44e.aac"))
@@ -1207,15 +1471,20 @@ class AnkiRepositoryBackendSelectionTest {
         val repository = repository(
             settingsRepository = InMemoryAnkiSettingsRepository(
                 AnkiSettings(
+                    cardFormats = listOf(
+                        AnkiCardFormat(
+                            id = "fixture", name = "Fixture",
+                            selectedDeckId = deck.id,
+                            selectedDeckName = deck.name,
+                            selectedNoteTypeId = noteType.id,
+                            selectedNoteTypeName = noteType.name,
+                            fieldMappings = mapOf("Media" to "{audio}"),
+                        ),
+                    ),
                     backendKind = AnkiBackendKind.AnkiConnect,
                     ankiConnectUrl = "https://anki.example.com",
-                    selectedDeckId = deck.id,
-                    selectedDeckName = deck.name,
-                    selectedNoteTypeId = noteType.id,
-                    selectedNoteTypeName = noteType.name,
                     availableDecks = listOf(deck),
                     availableNoteTypes = listOf(noteType),
-                    fieldMappings = mapOf("Media" to "{audio}"),
                 ),
             ),
             ankiConnectBackendFactory = { _, _ -> ankiConnect },
@@ -1227,9 +1496,11 @@ class AnkiRepositoryBackendSelectionTest {
                 context = AnkiMiningContext(sentence = "パンを食べる。"),
                 decks = emptyList(),
                 noteTypes = emptyList(),
+                formatId = "fixture",
             ),
         )
 
+        repository.sendQueuedNotes()
         assertEquals(1, ankiConnect.addMediaFromBytesCalls)
         assertTrue(ankiConnect.lastMediaName.endsWith(".opus"))
         assertEquals("audio/ogg", ankiConnect.lastMediaMimeType)
@@ -1242,16 +1513,26 @@ class AnkiRepositoryBackendSelectionTest {
         val backend = RecordingBackend(decks = listOf(deck), noteTypes = listOf(type))
         val repository = repository(
             settingsRepository = InMemoryAnkiSettingsRepository(AnkiSettings(
-                backendKind = AnkiBackendKind.AnkiConnect, ankiConnectUrl = "https://anki.example.com",
-                selectedDeckId = deck.id, selectedNoteTypeId = type.id,
-                fieldMappings = mapOf("Media" to "{sentence-audio}|{sentence}"),
+                cardFormats = listOf(
+                    AnkiCardFormat(
+                        id = "fixture", name = "Fixture",
+                        selectedDeckId = deck.id,
+                        selectedNoteTypeId = type.id,
+                        fieldMappings = mapOf("Media" to "{sentence-audio}|{sentence}"),
+                    ),
+                ),
+                backendKind = AnkiBackendKind.AnkiConnect,
+                ankiConnectUrl = "https://anki.example.com",
+                availableDecks = listOf(deck),
+                availableNoteTypes = listOf(type),
             )), ankiConnectBackendFactory = { _, _ -> backend },
         )
         val context = AnkiMiningContext(sentence = "猫です。", sentenceAudioSuppressed = true)
-        assertTrue(repository.mineEntry("""{"expression":"猫"}""", context, emptyList(), emptyList()))
+        assertTrue(repository.mineEntry("""{"expression":"猫"}""", context, emptyList(), emptyList(), formatId = "fixture"))
+        repository.sendQueuedNotes()
         assertEquals(mapOf("Media" to "|猫です。"), backend.lastFields)
         assertEquals(0, backend.addMediaFromBytesCalls)
-        assertFalse(repository.mineEntry("""{"expression":"猫"}""", context.copy(sentenceAudioSuppressed = false), emptyList(), emptyList()))
+        assertFalse(repository.mineEntry("""{"expression":"猫"}""", context.copy(sentenceAudioSuppressed = false), emptyList(), emptyList(), formatId = "fixture"))
     }
 
     @Test
@@ -1266,6 +1547,7 @@ class AnkiRepositoryBackendSelectionTest {
             settingsRepository = InMemoryAnkiSettingsRepository(AnkiSettings(
                 backendKind = AnkiBackendKind.AnkiConnect,
                 ankiConnectUrl = "https://anki.example.com",
+                availableDecks = listOf(deck), availableNoteTypes = listOf(model),
                 cardFormats = listOf(text, audio),
             )),
             ankiConnectBackendFactory = { _, _ -> backend },
@@ -1285,6 +1567,7 @@ class AnkiRepositoryBackendSelectionTest {
                     assertTrue(withTimeout(2_000) {
                         repository.mineEntry("""{"expression":"text"}""", context, listOf(deck), listOf(model), text.id)
                     })
+                    repository.sendQueuedNotes()
                     assertEquals(mapOf("Front" to "text"), backend.lastFields)
                     assertFalse(pending.isCompleted)
                     if (cancel) {
@@ -1292,6 +1575,7 @@ class AnkiRepositoryBackendSelectionTest {
                         assertEquals(mapOf("Front" to "text"), backend.lastFields)
                     } else {
                         assertTrue(withTimeout(6_000) { pending.await() })
+                        repository.sendQueuedNotes()
                         assertEquals(mapOf("Front" to "audio"), backend.lastFields)
                     }
                     assertEquals(0, backend.addMediaFromBytesCalls)
@@ -1305,23 +1589,16 @@ class AnkiRepositoryBackendSelectionTest {
     }
 
     @Test
-    fun sharedDictionaryMediaWritesSerializeAndACancelledWaiterDoesNotUpload() = runBlocking {
+    fun queueAcceptsMoreMiningWhileAnUploadIsInProgress() = runBlocking {
         val deck = AnkiDeck(1L, "Mining")
         val model = AnkiNoteType(2L, "Basic", listOf("Front", "Back"))
-        val preparedSecond = CompletableDeferred<Unit>()
         val firstUpload = CompletableDeferred<Unit>()
         val laterUpload = CompletableDeferred<Unit>()
         val releaseFirst = CountDownLatch(1)
-        val preparations = AtomicInteger()
         val uploads = AtomicInteger()
         val recording = RecordingBackend(decks = listOf(deck), noteTypes = listOf(model))
         val mediaBytes = byteArrayOf(1, 2, 3)
         val backend = object : AnkiBackend by recording {
-            override fun checkAvailability(): Boolean {
-                if (preparations.incrementAndGet() == 2) preparedSecond.complete(Unit)
-                return true
-            }
-
             override fun addMediaFromBytes(bytes: ByteArray, preferredName: String, mimeType: String): String? {
                 assertTrue(mediaBytes.contentEquals(bytes))
                 if (uploads.incrementAndGet() == 1) {
@@ -1333,9 +1610,18 @@ class AnkiRepositoryBackendSelectionTest {
         }
         val repository = repository(
             settingsRepository = InMemoryAnkiSettingsRepository(AnkiSettings(
-                backendKind = AnkiBackendKind.AnkiConnect, ankiConnectUrl = "https://anki.example.com",
-                selectedDeckId = deck.id, selectedNoteTypeId = model.id,
-                fieldMappings = mapOf("Front" to "{expression}", "Back" to "{glossary}"),
+                cardFormats = listOf(
+                    AnkiCardFormat(
+                        id = "fixture", name = "Fixture",
+                        selectedDeckId = deck.id,
+                        selectedNoteTypeId = model.id,
+                        fieldMappings = mapOf("Front" to "{expression}", "Back" to "{glossary}"),
+                    ),
+                ),
+                backendKind = AnkiBackendKind.AnkiConnect,
+                ankiConnectUrl = "https://anki.example.com",
+                availableDecks = listOf(deck),
+                availableNoteTypes = listOf(model),
             )),
             ankiConnectBackendFactory = { _, _ -> backend },
             loadDictionaryMedia = { mediaBytes },
@@ -1346,20 +1632,20 @@ class AnkiRepositoryBackendSelectionTest {
                 put("glossary", """<img src="shared.png">""")
                 put("dictionaryMedia", Json.encodeToString(listOf(DictionaryMedia("Fixture", "shared.png", "shared.png"))))
             }.toString()
-            return repository.mineEntry(payload, AnkiMiningContext(sentence = ""), listOf(deck), listOf(model))
+            return repository.mineEntry(payload, AnkiMiningContext(sentence = ""), listOf(deck), listOf(model), formatId = "fixture")
         }
 
-        val first = async { mine("first") }
+        assertTrue(mine("first"))
+        val first = async { repository.sendQueuedNotes() }
         try {
             withTimeout(2_000) { firstUpload.await() }
-            val cancelled = async { mine("cancelled") }
-            withTimeout(2_000) { preparedSecond.await() }
+            assertTrue(withTimeout(2_000) { mine("next") })
             assertNull(withTimeoutOrNull(250) { laterUpload.await() })
-            withTimeout(1_000) { cancelled.cancelAndJoin() }
-            val next = async { mine("next") }
+            assertFalse(repository.sendQueuedNotes())
             releaseFirst.countDown()
-            assertTrue(first.await())
-            assertTrue(next.await())
+            assertFalse(first.await())
+            assertEquals(listOf("next"), repository.queuedNotes.value.map { it.word })
+            repository.sendQueuedNotes()
             assertEquals(2, uploads.get())
             assertEquals("next", recording.lastFields["Front"])
         } finally {
@@ -1374,11 +1660,12 @@ class AnkiRepositoryBackendSelectionTest {
         loadDictionaryMedia: (DictionaryMedia) -> ByteArray? = { null },
         loadTermDictionaries: () -> List<AnkiTermDictionary> = { emptyList() },
         dictionaryChangeVersions: Flow<Long> = flowOf(0L),
+        cacheDir: java.io.File = Files.createTempDirectory("hoshi-anki-cache").toFile(),
     ): AnkiRepository {
-        val cacheDir = Files.createTempDirectory("hoshi-anki-cache").toFile()
         return AnkiRepository(
             context = object : ContextWrapper(null) {
                 override fun getCacheDir() = cacheDir
+                override fun getNoBackupFilesDir() = cacheDir
             },
             ankiDroidBackendFactory = { backend },
             settingsRepository = settingsRepository,

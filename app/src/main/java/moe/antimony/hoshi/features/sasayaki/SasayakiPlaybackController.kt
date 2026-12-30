@@ -8,6 +8,9 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import moe.antimony.hoshi.ui.UiText
@@ -21,16 +24,23 @@ internal interface SasayakiPlaybackControllerContract {
     val errorMessage: UiText?
     var autoScroll: Boolean
     var readerSkipButtonAction: SasayakiReaderSkipButtonAction
+    /** Null when the controls can actually navigate between cues. */
+    val readerSkipSeconds: Int?
     val hasAudio: Boolean
     val hasMatch: Boolean
     val delay: Double
     val rate: Float
+    val volumeGainError: UiText?
     val audioStorageSummary: String
 
     suspend fun flushSaves()
     fun applySyncedPlayback(value: SasayakiPlaybackData)
     fun setDelay(value: Double)
+    fun saveDelay()
     fun setRate(value: Float)
+    fun saveRate()
+    fun setVolumeGainDb(value: Int)
+    fun saveVolumeGain()
     fun importAudio(audioUri: Uri, copiedAudioFileName: String?)
     fun clearAudio()
     fun togglePlayback()
@@ -62,7 +72,7 @@ internal class SasayakiPlaybackController(
     private var matchData: SasayakiMatchData?,
     initialPlayback: SasayakiPlaybackData?,
     persistenceScope: CoroutineScope,
-    private val getCurrentChapterIndex: () -> Int,
+    private val getCurrentChapterIndex: () -> Int?,
     onCue: (SasayakiMatch, Boolean, SasayakiCueRevealSource) -> Unit,
     onClearCue: () -> Unit,
     playbackPreparer: SasayakiPlaybackPreparer,
@@ -84,6 +94,7 @@ internal class SasayakiPlaybackController(
         initialPlayback = initialPlayback,
         persistenceScope = persistenceScope,
         persistenceDispatcher = persistenceDispatcher,
+        onVolumeGainChanged = ::applyVolumeGain,
     )
     private val handler = if (tickScheduler == null) Handler(Looper.getMainLooper()) else null
     private val cueNavigation = SasayakiCueNavigationController(matchData)
@@ -145,8 +156,11 @@ internal class SasayakiPlaybackController(
     private var pageRange: SasayakiPageRange? = null
     private var pageRequest = 0L
     private var autoPageHoldResumePending = false
-    private var hasCues = matchData?.matches?.isNotEmpty() == true
+    private var hasCues by mutableStateOf(matchData?.matches?.isNotEmpty() == true)
     private var mediaSentence: String? = null
+    // Progress saves use the playback snapshot, so keep slider previews out of it.
+    private var delayPreview by mutableStateOf<Double?>(null)
+    private var ratePreview by mutableStateOf<Float?>(null)
 
     override val playback: SasayakiPlaybackData get() = playbackPersistence.playback
     override val currentTime: Double get() = playbackState.currentTime
@@ -158,11 +172,15 @@ internal class SasayakiPlaybackController(
         set(value) {
             cuePresentation.autoScroll = value
         }
-    override var readerSkipButtonAction: SasayakiReaderSkipButtonAction = SasayakiReaderSkipButtonAction.Cue
+    override var readerSkipButtonAction by mutableStateOf(SasayakiReaderSkipButtonAction.Cue)
+    override val readerSkipSeconds: Int?
+        get() = readerSkipButtonAction.seconds ?: SasayakiCueFallbackSkipSeconds.takeUnless { hasCues }
     override val hasAudio: Boolean get() = audioAvailability.hasAudio
     override val hasMatch: Boolean get() = matchData != null
-    override val delay: Double get() = playback.delay
-    override val rate: Float get() = playback.rate
+    override val delay: Double get() = delayPreview ?: playback.delay
+    override val rate: Float get() = ratePreview ?: playback.rate
+    override val volumeGainError: UiText?
+        get() = playbackPersistence.volumeGainSaveError ?: playbackLifecycle.volumeGainError
     override val audioStorageSummary: String
         get() = playbackPersistence.audioStorageSummary
 
@@ -181,18 +199,38 @@ internal class SasayakiPlaybackController(
         playbackPersistence.applySyncedPlayback(value)
         playbackState.applySyncedPosition(value.lastPosition)
         updateMediaSentence(currentTime)
-        playbackLifecycle.setRate(value.rate)
+        playbackLifecycle.setRate(rate)
         playbackLifecycle.beginSeek(value.lastPosition, startPlayback = isPlaying, updateCue = false, savePosition = false, displayCue = null)
     }
 
     override fun setDelay(value: Double) {
-        playbackPersistence.setDelay(value)
+        delayPreview = value
         updateCue(currentTime)
     }
 
+    override fun saveDelay() {
+        playbackPersistence.setDelay(delay)
+        delayPreview = null
+    }
+
     override fun setRate(value: Float) {
-        playbackPersistence.setRate(value)
+        ratePreview = value
         playbackLifecycle.setRate(value)
+    }
+
+    override fun saveRate() {
+        playbackPersistence.setRate(rate)
+        ratePreview = null
+    }
+
+    override fun setVolumeGainDb(value: Int) {
+        if (!released && hasAudio) playbackPersistence.setVolumeGainDb(value)
+    }
+
+    override fun saveVolumeGain() = playbackPersistence.saveVolumeGain()
+
+    private fun applyVolumeGain(value: Int) {
+        playbackLifecycle.setVolumeGainDb(value)
     }
 
     override fun importAudio(audioUri: Uri, copiedAudioFileName: String?) {
@@ -252,7 +290,7 @@ internal class SasayakiPlaybackController(
 
     override fun nextCue() {
         runPlaybackPositionCommand { continuePlayback ->
-            val seconds = readerSkipButtonAction.seconds ?: SasayakiCueFallbackSkipSeconds.takeUnless { hasCues }
+            val seconds = readerSkipSeconds
             if (seconds == null) {
                 playbackCommands.nextCue(
                     currentTime = currentTime,
@@ -272,7 +310,7 @@ internal class SasayakiPlaybackController(
 
     override fun previousCue() {
         runPlaybackPositionCommand { continuePlayback ->
-            val seconds = readerSkipButtonAction.seconds ?: SasayakiCueFallbackSkipSeconds.takeUnless { hasCues }
+            val seconds = readerSkipSeconds
             if (seconds == null) {
                 playbackCommands.previousCue(
                     currentTime = currentTime,
@@ -436,9 +474,16 @@ internal class SasayakiPlaybackController(
     override fun release() {
         released = true
         clearPageRange()
-        clearAutoPageHoldResume()
-        deferredPlaybackCommand.cancel()
         teardownPlayer(clearCue = true)
+    }
+
+    internal fun onPlaybackServiceStopped() {
+        val shouldSavePosition = hasAudio && playbackLifecycle.hasEngine
+        releasePlaybackEngine()
+        if (shouldSavePosition && currentTime != playback.lastPosition) {
+            playbackPersistence.savePosition(currentTime)
+        }
+        cueDisplayActionDispatcher.apply(cueDisplay.clear())
     }
 
     private fun clearAutoPageHoldResume() {
@@ -490,20 +535,16 @@ internal class SasayakiPlaybackController(
         return started
     }
 
-    private fun withPreparedPlayback(runPreparedCommand: () -> Boolean): Boolean =
-        deferredPlaybackCommand.run(
+    private fun withPreparedPlayback(runPreparedCommand: () -> Boolean): Boolean {
+        if (released) return false
+        return deferredPlaybackCommand.run(
             hasPreparedEngine = playbackLifecycle.hasEngine,
-            requestPlaybackEnvironment = { onReady ->
-                onPlaybackStartRequested {
-                    if (restoreAudio()) {
-                        onReady()
-                    } else {
-                        deferredPlaybackCommand.cancel()
-                    }
-                }
+            requestPlaybackEnvironment = onPlaybackStartRequested,
+            runPreparedCommand = {
+                (playbackLifecycle.hasEngine || restoreAudio()) && runPreparedCommand()
             },
-            runPreparedCommand = runPreparedCommand,
         )
+    }
 
     private fun handleSeekComplete() {
         val pageSeek = pendingPageSeek
@@ -538,6 +579,7 @@ internal class SasayakiPlaybackController(
                 ),
             )
         }.onFailure(::handleAudioRestoreFailure).getOrNull() ?: return false
+        applyVolumeGain(playback.volumeGainDb)
         handleAudioPrepared(durationMs = result.durationMs, currentTime = currentTime)
         return true
     }
@@ -632,11 +674,15 @@ internal class SasayakiPlaybackController(
         updateCue(returnPosition)
     }
 
-    private fun teardownPlayer(clearCue: Boolean) {
-        deferredPlaybackCommand.cancel()
-        onForegroundPlaybackRequestedChanged(false)
+    private fun releasePlaybackEngine() {
+        playbackState.cancelPendingSeek()
         pausePlayback(restoreTemporaryPosition = true)
+        playbackState.clearStopPlaybackTime()
         playbackLifecycle.releaseEngine()
+    }
+
+    private fun teardownPlayer(clearCue: Boolean) {
+        releasePlaybackEngine()
         audioAvailability.markAudioUnavailable()
         updateMediaSentence(currentTime)
         if (clearCue) cueDisplayActionDispatcher.apply(cueDisplay.clear())
@@ -660,7 +706,7 @@ internal class SasayakiPlaybackController(
 }
 
 internal class SasayakiDeferredPlaybackCommand {
-    private var pending = false
+    private var pending: Any? = null
 
     fun run(
         hasPreparedEngine: Boolean,
@@ -668,20 +714,21 @@ internal class SasayakiDeferredPlaybackCommand {
         runPreparedCommand: () -> Boolean,
     ): Boolean {
         if (hasPreparedEngine) {
-            pending = false
+            cancel()
             return runPreparedCommand()
         }
-        if (pending) return false
-        pending = true
+        if (pending != null) return false
+        val request = Any()
+        pending = request
         requestPlaybackEnvironment {
-            if (!pending) return@requestPlaybackEnvironment
-            pending = false
+            if (pending !== request) return@requestPlaybackEnvironment
+            pending = null
             runPreparedCommand()
         }
         return false
     }
 
     fun cancel() {
-        pending = false
+        pending = null
     }
 }

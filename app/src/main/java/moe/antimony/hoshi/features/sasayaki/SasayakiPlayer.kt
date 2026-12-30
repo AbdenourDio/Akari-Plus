@@ -21,7 +21,7 @@ class SasayakiPlayer private constructor(
         bookCoverFile: File?,
         matchData: SasayakiMatchData?,
         initialPlayback: SasayakiPlaybackData?,
-        getCurrentChapterIndex: () -> Int,
+        getCurrentChapterIndex: () -> Int?,
         onCue: (SasayakiMatch, Boolean, SasayakiCueRevealSource) -> Unit,
         onClearCue: () -> Unit,
         playbackServiceRuntime: SasayakiPlaybackRuntime,
@@ -64,10 +64,12 @@ class SasayakiPlayer private constructor(
         set(value) {
             controller.readerSkipButtonAction = value
         }
+    internal val readerSkipSeconds: Int? get() = controller.readerSkipSeconds
     val hasAudio: Boolean get() = controller.hasAudio
     val hasMatch: Boolean get() = controller.hasMatch
     val delay: Double get() = controller.delay
     val rate: Float get() = controller.rate
+    val volumeGainError: UiText? get() = controller.volumeGainError
     val audioStorageSummary: String get() = controller.audioStorageSummary
 
     suspend fun flushSaves() = controller.flushSaves()
@@ -78,9 +80,17 @@ class SasayakiPlayer private constructor(
         controller.setDelay(value)
     }
 
+    fun saveDelay() = controller.saveDelay()
+
     fun setRate(value: Float) {
         controller.setRate(value)
     }
+
+    fun saveRate() = controller.saveRate()
+
+    fun setVolumeGainDb(value: Int) = controller.setVolumeGainDb(value)
+
+    fun saveVolumeGain() = controller.saveVolumeGain()
 
     fun importAudio(audioUri: Uri, copiedAudioFileName: String? = null) {
         controller.importAudio(audioUri = audioUri, copiedAudioFileName = copiedAudioFileName)
@@ -171,7 +181,7 @@ class SasayakiPlayer private constructor(
             bookCoverFile: File?,
             matchData: SasayakiMatchData?,
             initialPlayback: SasayakiPlaybackData?,
-            getCurrentChapterIndex: () -> Int,
+            getCurrentChapterIndex: () -> Int?,
             onCue: (SasayakiMatch, Boolean, SasayakiCueRevealSource) -> Unit,
             onClearCue: () -> Unit,
             playbackServiceRuntime: SasayakiPlaybackRuntime,

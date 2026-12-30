@@ -41,10 +41,10 @@ class TtuBookDataConverter @Inject constructor(
         exportBookData(entry, filesDir.resolve("ExportTemp/ttu-bookdata"))
 
     suspend fun exportBookData(entry: BookEntry, outputDirectory: File): File? = withContext(ioDispatcher) {
-        val metadata = bookRepository.loadMetadata(entry.root) ?: entry.metadata
+        val metadata = bookRepository.loadMetadata(entry.root)?.takeIf { it.id == entry.metadata.id } ?: return@withContext null
         val bookInfo = bookRepository.loadBookInfo(entry.root) ?: return@withContext null
-        if (bookRepository.epubFile(entry.root, metadata) == null) return@withContext null
-        val book = parser.parse(entry.root, fallbackTitle = metadata.title)
+        val epub = bookRepository.epubFile(entry.root, metadata) ?: return@withContext null
+        val book = parser.parsePacked(epub, fallbackTitle = metadata.title ?: entry.root.name)
         outputDirectory.mkdirs()
         val nowMillis = System.currentTimeMillis()
         val lastAccessMillis = TtuSyncRules.appleReferenceSecondsToUnixMillis(metadata.lastAccess)
@@ -77,23 +77,9 @@ class TtuBookDataConverter @Inject constructor(
         try {
             unzipInto(bookData, tempRoot)
             val staticData = json.decodeFromString(TtuStaticData.serializer(), tempRoot.resolve("staticdata.json").readText())
-            val root = bookRepository.createBookDirectoryForImportedTitle(staticData.title)
+            val root = bookRepository.resolveTtuImportDestination(staticData.title)
             val folderName = root.name
-            val existingMetadata = bookRepository.loadMetadata(root)
-            if (root.listFiles()?.isNotEmpty() == true) {
-                return@withContext BookEntry(
-                    root = root,
-                    metadata = existingMetadata ?: BookMetadata(
-                        id = UUID.randomUUID().toString(),
-                        title = staticData.title,
-                        cover = null,
-                        folder = root.name,
-                        lastAccess = bookRepository.currentAppleReferenceDateSeconds(),
-                        epub = "${root.name}.epub",
-                    ),
-                )
-            }
-            root.deleteRecursively()
+            bookRepository.findExistingTtuImport(root)?.let { return@withContext it }
             val stagedBookRoot = stageRoot.resolve(folderName).canonicalFile
             stagedBookRoot.mkdirs()
             val epubName = "$folderName.epub"
@@ -107,7 +93,8 @@ class TtuBookDataConverter @Inject constructor(
             )
             require(xhtmlFiles.isNotEmpty()) { "TTU bookdata contains no readable sections." }
             val imagePaths = collectImageFiles(tempRoot.resolve("blobs"))
-            ZipOutputStream(stagedBookRoot.resolve(epubName).outputStream()).use { zip ->
+            val epub = stagedBookRoot.resolve(epubName)
+            ZipOutputStream(epub.outputStream()).use { zip ->
                 zip.writeStoredTextEntry("mimetype", "application/epub+zip")
                 zip.writeTextEntry("item/stylesheet.css", staticData.styleSheet)
                 zip.writeTextEntry("META-INF/container.xml", containerXml)
@@ -128,15 +115,11 @@ class TtuBookDataConverter @Inject constructor(
                 lastAccess = bookRepository.currentAppleReferenceDateSeconds(),
                 epub = epubName,
             )
-            bookRepository.saveMetadata(stagedBookRoot, metadata)
-            val parsed = parser.parse(stagedBookRoot, fallbackTitle = staticData.title)
-            bookRepository.saveBookInfo(stagedBookRoot, parsed.bookInfo)
+            val parsed = parser.parsePacked(epub, fallbackTitle = staticData.title)
+            bookRepository.sidecarDataSource.saveMetadata(stagedBookRoot, metadata)
+            bookRepository.sidecarDataSource.saveBookInfo(stagedBookRoot, parsed.bookInfo)
 
-            if (!stagedBookRoot.renameTo(root)) {
-                stagedBookRoot.copyRecursively(root, overwrite = true)
-                stagedBookRoot.deleteRecursively()
-            }
-            BookEntry(root, metadata)
+            bookRepository.publishTtuImport(BookEntry(stagedBookRoot, metadata))
         } finally {
             tempRoot.deleteRecursively()
             stageRoot.deleteRecursively()

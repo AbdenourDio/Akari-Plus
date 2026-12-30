@@ -1,21 +1,31 @@
 package moe.antimony.hoshi.features.dictionary
 
-import android.net.Uri
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.core.net.toUri
 import moe.antimony.hoshi.features.reader.ReaderLookupPopupResourceHandler
 
 internal class LookupPopupIframeWebViewClient(
     private val resourceHandler: ReaderLookupPopupResourceHandler,
+    private val onRendererGone: ((WebView) -> Boolean)? = null,
+    private val onPageLoaded: ((WebView, String?) -> Unit)? = null,
 ) : WebViewClient() {
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
         resourceHandler.handle(request.url)
 
     @Suppress("OVERRIDE_DEPRECATION")
     override fun shouldInterceptRequest(view: WebView, url: String): WebResourceResponse? =
-        resourceHandler.handle(Uri.parse(url))
+        resourceHandler.handle(url.toUri())
+
+    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean =
+        onRendererGone?.invoke(view) ?: super.onRenderProcessGone(view, detail)
+
+    override fun onPageFinished(view: WebView, url: String?) {
+        onPageLoaded?.invoke(view, url)
+    }
 }
 
 internal fun lookupPopupIframeHostHtml(
