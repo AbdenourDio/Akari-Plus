@@ -29,9 +29,9 @@ class AppDisplaySettingsTest {
     @Test
     fun standardPalettesKeepTheirReaderColors() {
         val expected = listOf(
-            DisplayPalettePreset.Light to Triple(DisplayPaletteSlot.Light, 0xFFFFFFFFL, 0xFF000000L),
+            DisplayPalettePreset.Light to Triple(DisplayPaletteSlot.Light, 0xFFFBF8F1L, 0xFF1E1B16L),
             DisplayPalettePreset.Sepia to Triple(DisplayPaletteSlot.Light, 0xFFF2E2C9L, 0xFF332A1BL),
-            DisplayPalettePreset.Dark to Triple(DisplayPaletteSlot.Dark, 0xFF000000L, 0xFFFFFFFFL),
+            DisplayPalettePreset.Dark to Triple(DisplayPaletteSlot.Dark, 0xFF111318L, 0xFFE3DFD3L),
             DisplayPalettePreset.DarkSepia to Triple(DisplayPaletteSlot.Dark, 0xFF17150FL, 0xFFF2E2C9L),
         )
         expected.forEach { (preset, colors) ->

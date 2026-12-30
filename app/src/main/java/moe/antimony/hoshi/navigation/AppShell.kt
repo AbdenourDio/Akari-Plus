@@ -48,6 +48,9 @@ import moe.antimony.hoshi.features.anki.AnkiQueueView
 import moe.antimony.hoshi.features.anki.AnkiAdvancedView
 import moe.antimony.hoshi.features.anki.AnkiCardFormatView
 import moe.antimony.hoshi.features.bookshelf.BookshelfView
+import moe.antimony.hoshi.features.bookshelf.CoverFlightOverlay
+import moe.antimony.hoshi.features.bookshelf.CoverFlights
+import moe.antimony.hoshi.features.bookshelf.LocalCoverFlights
 import moe.antimony.hoshi.features.diagnostics.DiagnosticsView
 import moe.antimony.hoshi.features.diagnostics.DiagnosticsRecordKind
 import moe.antimony.hoshi.features.dictionary.rememberDictionarySearchSession
@@ -59,6 +62,7 @@ import moe.antimony.hoshi.features.reader.ReaderAppearanceScreen
 import moe.antimony.hoshi.features.reader.ReaderBehaviorScreen
 import moe.antimony.hoshi.features.reader.ReaderFontManager
 import moe.antimony.hoshi.features.reader.ReaderSettings
+import moe.antimony.hoshi.features.onboarding.OnboardingHost
 import moe.antimony.hoshi.features.profiles.ProfilesView
 import moe.antimony.hoshi.features.settings.LocalSettingsPageTransition
 import moe.antimony.hoshi.features.settings.SettingsDestination
@@ -84,6 +88,7 @@ import moe.antimony.hoshi.features.update.UpdateDownloadRecord
 import moe.antimony.hoshi.features.update.UpdateSettings
 import moe.antimony.hoshi.ui.ErrorDiagnosticEvents
 import moe.antimony.hoshi.ui.UiText
+import moe.antimony.hoshi.ui.hoshiMotionEnabled
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.firstOrNull
@@ -118,6 +123,12 @@ fun AppShell(
     val dictionarySettingsRepository = appContainer.dictionarySettingsRepository
     val pendingImportRouteCoordinator = remember { PendingImportRouteCoordinator() }
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.Books) }
+    val coverFlights = remember { CoverFlights() }
+    val motion = hoshiMotionEnabled()
+    // Someone who opened a file or a lookup link came to do that, not to be welcomed.
+    val offerWelcome = rememberSaveable {
+        pendingImportUri == null && pendingSasayakiReaderBookId == null && pendingDictionaryLookupRequest == null
+    }
     val booksBackStack = rememberNavBackStack(AppRoute.BooksRoute)
     val launchRoute = rememberSaveable(saver = AppLaunchRouteStateHolder.saver) {
         AppLaunchRouteStateHolder(selectedTab == MainTab.Books && booksBackStack.singleOrNull() == AppRoute.BooksRoute)
@@ -193,6 +204,12 @@ fun AppShell(
         settingsBackStack.add(AppRoute.SettingsDetailRoute(section))
     }
 
+    fun openSync() {
+        launchRoute.dismiss()
+        selectedTab = MainTab.Settings
+        if (settingsBackStack.lastOrNull() != AppRoute.SyncSettingsRoute) settingsBackStack.add(AppRoute.SyncSettingsRoute)
+    }
+
     fun openAnkiFormat(formatId: String) {
         selectedTab = MainTab.Settings
         settingsBackStack.add(AppRoute.AnkiCardFormatRoute(formatId))
@@ -211,6 +228,7 @@ fun AppShell(
         launchRoute.dismiss()
         clearReaderRoutesOutsideBooks()
         selectedTab = MainTab.Books
+        coverFlights.start(bookId, motion)
         booksBackStack.openReaderRoute(bookId, skipSyncOnOpen)
     }
 
@@ -303,6 +321,7 @@ fun AppShell(
                         pendingImportUri = currentPendingImportUri,
                         onPendingImportConsumed = currentOnPendingImportConsumed,
                         onOpenReader = ::openReader,
+                        onOpenSync = ::openSync,
                         layoutSpec = checkNotNull(LocalMainShellLayoutSpec.current),
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -315,10 +334,12 @@ fun AppShell(
                     focusRequestKey = dictionaryFocusRequestKey,
                     pendingLookupRequest = currentPendingDictionaryLookupRequest,
                     onPendingLookupConsumed = currentOnPendingDictionaryLookupConsumed,
+                    onOpenDictionaries = { openSettingsDetail(SettingsDetailSection.Dictionaries) },
                     modifier = Modifier.fillMaxSize(),
                 )
                 AppRoute.StatisticsRoute -> StatisticsView(
                     onOpenBook = { folder -> statisticsBackStack.add(AppRoute.StatisticsBookRoute(folder)) },
+                    onOpenLibrary = { selectMainTab(MainTab.Books) },
                     layoutSpec = checkNotNull(LocalMainShellLayoutSpec.current),
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -328,6 +349,7 @@ fun AppShell(
                     onDestination = { destination ->
                         when (destination) {
                             SettingsDestination.Statistics -> settingsBackStack.add(AppRoute.StatisticsSettingsRoute)
+                            SettingsDestination.Sync -> settingsBackStack.add(AppRoute.SyncSettingsRoute)
                             else -> openSettingsDetail(destination.toSection())
                         }
                     },
@@ -430,20 +452,25 @@ fun AppShell(
         MainTab.Settings -> settingsEntries
     }
 
-    HoshiMainShell(
-        selectedTab = selectedTab,
-        onSelectedTabChange = ::selectMainTab,
-        modifier = modifier,
-        showNavigation = appShellMainShellRoute(currentEntries) != null,
-    ) {
-        MainTabContent(
-            selectedTab = selectedTab,
-            booksEntries = booksEntries,
-            dictionaryEntries = dictionaryEntries,
-            statisticsEntries = statisticsEntries,
-            settingsEntries = settingsEntries,
-            onBack = ::popRoute,
-        )
+    CompositionLocalProvider(LocalCoverFlights provides coverFlights) {
+        Box(modifier.fillMaxSize()) {
+            HoshiMainShell(
+                selectedTab = selectedTab,
+                onSelectedTabChange = ::selectMainTab,
+                showNavigation = appShellMainShellRoute(currentEntries) != null,
+            ) {
+                MainTabContent(
+                    selectedTab = selectedTab,
+                    booksEntries = booksEntries,
+                    dictionaryEntries = dictionaryEntries,
+                    statisticsEntries = statisticsEntries,
+                    settingsEntries = settingsEntries,
+                    onBack = ::popRoute,
+                )
+            }
+            CoverFlightOverlay(coverFlights)
+            if (offerWelcome) OnboardingHost(onOpenSync = ::openSync)
+        }
     }
 }
 
@@ -657,6 +684,8 @@ internal fun AdvancedDestination.route(): AppRoute = when (this) {
 
 private fun SettingsDestination.toSection(): SettingsDetailSection = when (this) {
     SettingsDestination.Dictionaries -> SettingsDetailSection.Dictionaries
+    SettingsDestination.AiExplanations -> SettingsDetailSection.AiExplanations
+    SettingsDestination.WordAudio -> SettingsDetailSection.Audio
     SettingsDestination.Anki -> SettingsDetailSection.Anki
     SettingsDestination.Profiles -> SettingsDetailSection.Profiles
     SettingsDestination.Display -> SettingsDetailSection.Display
@@ -665,5 +694,5 @@ private fun SettingsDestination.toSection(): SettingsDetailSection = when (this)
     SettingsDestination.Advanced -> SettingsDetailSection.Advanced
     SettingsDestination.Diagnostics -> SettingsDetailSection.Diagnostics
     SettingsDestination.About -> SettingsDetailSection.About
-    SettingsDestination.Statistics -> error("This destination has its own handler.")
+    SettingsDestination.Statistics, SettingsDestination.Sync -> error("This destination has its own handler.")
 }

@@ -23,6 +23,8 @@ permissions:
 jobs:
   resolve-release:
     name: Resolve release metadata
+    # Akari Plus releases are signed locally, so the signing key never leaves the maintainer's computer.
+    if: github.repository == 'HuangAntimony/Hoshi-Reader-Android'
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.release_tag.outputs.tag }}

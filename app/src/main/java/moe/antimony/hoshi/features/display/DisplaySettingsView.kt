@@ -76,6 +76,8 @@ import moe.antimony.hoshi.ui.HoshiChoiceButtonGroup
 import moe.antimony.hoshi.ui.asString
 import moe.antimony.hoshi.ui.hoshiOutlinedTextFieldColors
 import moe.antimony.hoshi.ui.theme.LocalSystemDarkTheme
+import moe.antimony.hoshi.ui.AppName
+import moe.antimony.hoshi.ui.theme.StarGold
 import moe.antimony.hoshi.ui.theme.hoshiColorScheme
 import moe.antimony.hoshi.ui.theme.hoshiSurfaces
 import moe.antimony.hoshi.features.settings.SettingsGroup
@@ -209,6 +211,7 @@ private fun DisplaySettingsContent(
                 AccentSection(
                     settings = settings,
                     interactionEnabled = !state.isSaving,
+                    onApp = viewModel::selectAppAccent,
                     onSystem = viewModel::selectSystemAccent,
                     onPreset = viewModel::selectAccentPreset,
                     onCustom = viewModel::openAccentEditor,
@@ -332,6 +335,7 @@ private fun PaletteSlotSection(
 private fun AccentSection(
     settings: AppDisplaySettings,
     interactionEnabled: Boolean,
+    onApp: () -> Unit,
     onSystem: () -> Unit,
     onPreset: (Long) -> Unit,
     onCustom: () -> Unit,
@@ -340,6 +344,13 @@ private fun AccentSection(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.display_settings_accent), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            AccentChoice(
+                label = AppName,
+                selected = settings.accentSource == DisplayAccentSource.Hoshi,
+                enabled = interactionEnabled,
+                onClick = onApp,
+                leadingIcon = { Box(Modifier.size(16.dp).background(StarGold, RoundedCornerShape(50))) },
+            )
             AccentChoice(
                 label = stringResource(R.string.display_settings_accent_system),
                 selected = settings.accentSource == DisplayAccentSource.System,

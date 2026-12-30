@@ -91,6 +91,7 @@ class MainActivity : AppCompatActivity() {
                     darkTheme = darkTheme,
                     eInkMode = loadedReaderSettings?.eInkMode ?: false,
                     useDarkSystemBarIcons = useDarkSystemBarIcons,
+                    dynamicColor = loadedReaderSettings?.displaySettings?.accentSource == DisplayAccentSource.System,
                     accentSeed = loadedReaderSettings?.displaySettings?.takeIf { it.accentSource == DisplayAccentSource.Custom }?.accentSeed,
                 ) {
                     ReaderSettingsHostError(settingsState, settingsViewModel)

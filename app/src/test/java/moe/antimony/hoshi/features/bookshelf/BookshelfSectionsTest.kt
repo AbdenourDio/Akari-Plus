@@ -225,12 +225,12 @@ class BookshelfSectionsTest {
     }
 
     @Test
-    fun compactWindowsUseBottomNavigationAndTwoBookColumns() {
+    fun compactWindowsUseBottomNavigationAndThreeBookColumns() {
         val spec = MainShellLayoutSpec.forWidthDp(360)
 
         assertEquals(MainShellNavigationLayout.BottomBar, spec.navigationLayout)
         assertEquals(16, spec.pageHorizontalPaddingDp)
-        assertEquals(2, spec.bookGridColumns(contentWidthDp = 360))
+        assertEquals(3, spec.bookGridColumns(contentWidthDp = 360))
         assertEquals(4, spec.collapsedShelfPreviewColumns(contentWidthDp = 360))
         assertTrue(spec.collapsedShelfPreviewCoverWidthDp(contentWidthDp = 360) > 64)
         assertTrue(spec.collapsedShelfPreviewColumns(contentWidthDp = 360) > spec.bookGridColumns(contentWidthDp = 360))

@@ -1,5 +1,5 @@
 <resources>
-    <string name="process_text_lookup_label">Hoshi 查词</string>
+    <string name="process_text_lookup_label">Akari Plus 查词</string>
     <string name="sort_ascending">升序</string>
     <string name="sort_descending">降序</string>
     <string name="action_ok">确定</string>
@@ -44,7 +44,7 @@
     <string name="import_select_audiobook">请选择 .mp3、.m4b、.m4a 或 .opus 有声书文件。</string>
     <string name="import_select_audio_database">请选择 .db 音频数据库文件。</string>
     <string name="import_select_dictionary_archive">请选择 .zip 辞典压缩包文件。</string>
-    <string name="import_select_hoshi_backup">请选择 .hoshi Hoshi 备份文件。</string>
+    <string name="import_select_hoshi_backup">请选择 .hoshi 备份文件。</string>
     <string name="import_select_ttu_bookdata_backup">请选择 .zip ッツ bookdata 备份文件。</string>
     <string name="import_select_font">请选择 .ttf、.otf、.woff 或 .woff2 字体文件。</string>
     <string name="main_tab_books" comment="Main navigation tab label, intentionally matching the backup Books section.">书库</string>
@@ -147,7 +147,7 @@
     <string name="bookshelf_move_earlier">前移一位</string>
     <string name="bookshelf_move_later">后移一位</string>
     <string name="bookshelf_order_reset">恢复书库排序</string>
-    <string name="bookshelf_order_reset_message">「%1$s」中的书籍将重新按书库的排序设置显示。如果使用 Hoshi 同步，此更改也会应用到其他设备。</string>
+    <string name="bookshelf_order_reset_message">「%1$s」中的书籍将重新按书库的排序设置显示。如果已开启同步，此更改也会应用到其他设备。</string>
     <string name="bookshelf_order_changed">书架已更新，请按最新顺序重试。</string>
     <string name="bookshelf_home_search">搜索书籍和书架</string>
     <string name="bookshelf_home_search_empty">没有匹配的书籍或书架。</string>
@@ -183,7 +183,7 @@
     <string name="bookshelf_cover_mode_show">显示</string>
     <string name="bookshelf_cover_mode_blur">模糊</string>
     <string name="bookshelf_cover_mode_hide">隐藏</string>
-    <string name="bookshelf_import_epub">导入 EPUB</string>
+    <string name="bookshelf_import_epub">添加书籍</string>
     <string name="bookshelf_sync" comment="Bookshelf sync action, intentionally matching the Statistics settings Sync heading.">同步</string>
     <string name="bookshelf_move">移动</string>
     <string name="bookshelf_mark">标记</string>
@@ -218,8 +218,8 @@
     <string name="bookshelf_create_shelf_failed">无法创建书架，请重试。</string>
     <string name="bookshelf_shelf_name">书架名称</string>
     <string name="bookshelf_add_shelf">添加书架</string>
-    <string name="bookshelf_empty_title">没有书籍</string>
-    <string name="bookshelf_empty_message">使用 + 按钮导入 EPUB 开始阅读。</string>
+    <string name="bookshelf_empty_title">书架还是空的</string>
+    <string name="bookshelf_empty_message">从手机添加 EPUB，或从 Google 云端硬盘取回你的书库。</string>
     <string name="bookshelf_read">已读</string>
     <plurals name="bookshelf_card_book_count">
         <item quantity="other">%1$d 本书</item>
@@ -359,7 +359,7 @@
     <plurals name="reader_search_result_count">
         <item quantity="other">%d 个结果</item>
     </plurals>
-    <string name="reader_image_clip_label">Hoshi 阅读器图片</string>
+    <string name="reader_image_clip_label">Akari Plus 阅读器图片</string>
     <string name="reader_image_copied">已复制图片。</string>
     <string name="reader_image_saved">已保存图片。</string>
     <string name="reader_image_save_failed">无法保存图片。</string>
@@ -397,7 +397,7 @@
     <string name="reader_appearance_text">文本</string>
     <string name="reader_appearance_layout">布局</string>
     <string name="reader_appearance_display">显示</string>
-    <string name="reader_appearance_progress">进度</string>
+    <string name="reader_appearance_progress" comment="Reader appearance tab for the position in the book; the shared English word with the Progress tab is intentional.">进度</string>
     <string name="reader_appearance_popup">弹窗</string>
     <string name="reader_appearance_theme_light">浅色</string>
     <string name="reader_appearance_theme_dark">深色</string>
@@ -496,9 +496,9 @@
     <string name="sync_clear_cache">清除 Google Drive 缓存</string>
     <string name="sync_cache_cleared">已清除 Google Drive 缓存。</string>
     <string name="sync_clear_cache_title">清除 Google Drive 缓存？</string>
-    <string name="sync_clear_cache_confirmation">Hoshi 将清除已缓存的 Google Drive 文件夹 ID 和远程封面缩略图。本地书籍不会被删除。</string>
+    <string name="sync_clear_cache_confirmation">Akari Plus 将清除已缓存的 Google Drive 文件夹 ID 和远程封面缩略图。本地书籍不会被删除。</string>
     <string name="sync_sign_out_title">退出 Google Drive？</string>
-    <string name="sync_sign_out_confirmation">Hoshi 将断开 Google Drive 并清除已缓存的 Drive 文件夹。本地书籍不会被删除。</string>
+    <string name="sync_sign_out_confirmation">Akari Plus 将断开 Google Drive 并清除已缓存的 Drive 文件夹。本地书籍不会被删除。</string>
     <string name="sync_mode_auto" comment="Automatic synchronization mode.">自动</string>
     <string name="sync_mode_manual">手动</string>
     <string name="sync_google_drive" comment="Sync provider label, intentionally matching the bookshelf remote Google Drive section.">Google Drive</string>
@@ -517,15 +517,15 @@
         <item>按照 ッツ 同步教程创建或打开共享的 Google Cloud 项目，发布 OAuth 同意屏幕，并启用 Google Drive API。</item>
         <item>在同一个项目中打开 Google Cloud Console 的 Google Auth Platform -&gt; Clients，点击 CREATE CLIENT，并选择“电视和输入受限设备”应用类型。</item>
         <item>复制这个“电视和输入受限设备”客户端的客户端 ID 和客户端密钥，并粘贴到这里。此流程不要使用 iOS bundle ID，也不要创建标准 Android OAuth 客户端。</item>
-        <item>点击连接 Google Drive，复制 Hoshi 显示的代码，打开验证 URL，并输入该代码。</item>
+        <item>点击连接 Google Drive，复制 Akari Plus 显示的代码，打开验证 URL，并输入该代码。</item>
         <item>如果在此设备上使用验证 URL 不方便，请在另一台手机或电脑上打开 Google device page，并输入同一个代码。</item>
-        <item>授权 Google Drive 中包含 ッツ 或 Hoshi 同步文件夹的 Google 账号。</item>
+        <item>授权 Google Drive 中包含 ッツ 同步文件夹的 Google 账号。</item>
     </string-array>
     <string name="sync_google_drive_authorization_failed">Google Drive 授权失败。</string>
     <string name="sync_google_drive_authorization_expired">Google Drive 授权代码已过期。</string>
     <string name="sync_google_drive_open_link_prompt">在此设备或另一台手机/电脑上打开此链接：</string>
     <string name="sync_google_drive_open_code_format">在此设备或另一台手机/电脑上打开 %1$s 并输入 %2$s。</string>
-    <string name="sync_google_drive_transient_network_format">Hoshi 当前无法从此设备连接到 Google。请保持此屏幕打开，或在另一台手机/电脑上打开 %1$s 并输入 %2$s。</string>
+    <string name="sync_google_drive_transient_network_format">Akari Plus 当前无法从此设备连接到 Google。请保持此屏幕打开，或在另一台手机/电脑上打开 %1$s 并输入 %2$s。</string>
     <string name="sync_status">状态</string>
     <string name="sync_status_connected" comment="Sync connection state, intentionally matching AnkiConnect connection state.">已连接</string>
     <string name="sync_status_not_connected" comment="Sync connection state, intentionally matching AnkiConnect connection state.">未连接</string>
@@ -533,7 +533,7 @@
     <string name="update_downloaded_title">更新已下载</string>
     <string name="update_downloaded_message_format" comment="Downloaded update prompt message, intentionally matching About update status.">更新 %1$s 已下载。</string>
     <string name="update_available_title">有可用更新</string>
-    <string name="update_available_message_format">Hoshi Reader %1$s 已可用。</string>
+    <string name="update_available_message_format">Akari Plus %1$s 已可用。</string>
     <string name="backup_books" comment="Backup section label, intentionally matching the Books tab label.">书籍</string>
     <string name="backup_dictionaries" comment="Backup section label, intentionally matching the Dictionaries settings label.">辞典</string>
     <string name="backup_ttu_bookdata">ッツ 备份</string>
@@ -564,7 +564,7 @@
     <string name="external_lookup_query">单词或句子</string>
     <string name="external_lookup_in_app">在应用内打开</string>
     <string name="external_lookup_popup_hint">关闭时，结果会在弹窗中显示。</string>
-    <string name="external_lookup_app_hint">在 Hoshi 的「查词」页显示结果。</string>
+    <string name="external_lookup_app_hint">在 Akari Plus 的「查词」页显示结果。</string>
     <string name="external_lookup_empty_hint">未填写查词内容时，链接会直接打开「查词」页的搜索框。</string>
     <string name="external_lookup_copy">复制完整 URL</string>
     <string name="external_lookup_copied">已复制 URL。</string>
@@ -578,7 +578,7 @@
     <string name="external_lookup_active_profile">查词 Profile · %1$s</string>
     <string name="external_lookup_parameters">URL 参数</string>
     <string name="external_lookup_text_hint">要查的单词或句子，例如 text=食べる。留空时只打开「查词」页。</string>
-    <string name="external_lookup_mode_hint">默认弹窗查词。添加 mode=app 可在 Hoshi 的「查词」页查看结果。</string>
+    <string name="external_lookup_mode_hint">默认弹窗查词。添加 mode=app 可在 Akari Plus 的「查词」页查看结果。</string>
     <string name="external_lookup_template_hint">在其他应用中设置查词链接时，把 text= 后的值换成该应用的选中文字变量。遇到空格、&amp;、# 等特殊字符时，请使用 URL 编码。</string>
     <string name="external_lookup_actions">无需链接也能查词</string>
     <string name="external_lookup_selection">选中文字</string>
@@ -719,7 +719,7 @@
     <string name="anki_add_format">添加卡片格式</string>
     <string name="anki_duplicate_format">复制此格式</string>
     <string name="anki_delete_format_title">删除“%1$s”？</string>
-    <string name="anki_delete_format_confirmation">这会从 Hoshi 中永久删除该卡片格式及其字段映射。</string>
+    <string name="anki_delete_format_confirmation">这会从 Akari Plus 中永久删除该卡片格式及其字段映射。</string>
     <string name="anki_format_name">格式名称</string>
     <string name="anki_format_icon">图标</string>
     <string name="anki_icon_square">方形</string>
@@ -745,7 +745,7 @@
     <string name="anki_queue_remove">移除卡片</string>
     <string name="anki_queue_remove_title">从队列中移除“%1$s”？</string>
     <string name="anki_queue_paused">等待重新连接原 AnkiConnect 地址。</string>
-    <string name="anki_queue_unconfirmed">AnkiConnect 未确认卡片是否已添加。Hoshi 会重试。</string>
+    <string name="anki_queue_unconfirmed">AnkiConnect 未确认卡片是否已添加。Akari Plus 会重试。</string>
     <string name="anki_connect_address">地址</string>
     <string name="anki_connect_url">AnkiConnect URL</string>
     <string name="anki_connect_api_key">API 密钥（可选）</string>
@@ -753,7 +753,7 @@
     <string name="anki_connect_use">使用 AnkiConnect</string>
     <string name="anki_connect_use_description">这会用 AnkiConnect JSON 请求替代 AnkiDroid 请求。</string>
     <string name="anki_connect_setup_warning_title">绝大多数用户不需要 AnkiConnect</string>
-    <string name="anki_connect_setup_warning_message">Hoshi 可以直接通过 AnkiDroid 获取牌组和笔记类型并制卡，无需额外设置。\n\nAnkiConnect 仅适合已经自行部署并了解其配置方式的用户。开启后，它会替代 AnkiDroid；如果没有正确配置，将导致无法获取牌组和笔记类型，也无法制卡。除非你确定需要它，否则请保持关闭。</string>
+    <string name="anki_connect_setup_warning_message">Akari Plus 可以直接通过 AnkiDroid 获取牌组和笔记类型并制卡，无需额外设置。\n\nAnkiConnect 仅适合已经自行部署并了解其配置方式的用户。开启后，它会替代 AnkiDroid；如果没有正确配置，将导致无法获取牌组和笔记类型，也无法制卡。除非你确定需要它，否则请保持关闭。</string>
     <string name="anki_connect_address_help">互联网主机请使用 HTTPS。HTTP 仅允许 localhost 和私有网络地址。</string>
     <string name="anki_connect_connection">连接状态</string>
     <string name="anki_connect_connected" comment="AnkiConnect connection state, intentionally matching sync connection state.">已连接</string>
@@ -776,15 +776,15 @@
     <string name="anki_connect_invalid_url">AnkiConnect URL 无效。</string>
     <string name="diagnostics_saved">诊断信息已保存。</string>
     <string name="diagnostics_copy_all">全部复制</string>
-    <string name="diagnostics_recorded_environment">Hoshi 诊断信息 · %1$s\n事发时环境</string>
-    <string name="diagnostics_current_environment">Hoshi 诊断信息 · %1$s\n当前环境</string>
+    <string name="diagnostics_recorded_environment">Akari Plus 诊断信息 · %1$s\n事发时环境</string>
+    <string name="diagnostics_current_environment">Akari Plus 诊断信息 · %1$s\n当前环境</string>
     <string name="diagnostics_missing_environment">未记录事发时的环境。</string>
     <string name="diagnostics_copied">已复制记录。</string>
     <string name="diagnostics_copy_failed">无法复制记录。</string>
     <string name="diagnostics_save_failed">无法保存诊断信息。</string>
     <string name="diagnostics_save">保存诊断信息</string>
     <string name="diagnostics_share">分享诊断信息</string>
-    <string name="diagnostics_share_subject">Hoshi 诊断信息</string>
+    <string name="diagnostics_share_subject">Akari Plus 诊断信息</string>
     <string name="build_commit">构建提交</string>
     <string name="diagnostics_open_snapshot_failed">无法打开源码快照</string>
     <string name="about_storage_cleanup">存储清理</string>
@@ -818,7 +818,7 @@
     <string name="about_update_downloading">正在下载更新。</string>
     <string name="about_update_downloaded_format" comment="About update status, intentionally matching downloaded update prompt message.">更新 %1$s 已下载。</string>
     <string name="about_update_last_download_failed">上次更新下载失败。</string>
-    <string name="about_update_check_github">检查 GitHub Releases 是否有新版 Hoshi Reader APK。</string>
+    <string name="about_update_check_github">检查 GitHub Releases 是否有新版 Akari Plus APK。</string>
     <string name="about_update_checking_github">正在检查 GitHub Releases…</string>
     <string name="about_update_latest">当前已是最新版本。</string>
     <string name="about_update_no_matching_apk">发现新版发布，但没有单个匹配的 APK。</string>
@@ -895,7 +895,7 @@
     <string name="book_cover_wallpaper_not_allowed">设备策略不允许此应用更改壁纸。</string>
     <string name="book_cover_wallpaper_ireader">更新 iReader 书籍封面屏保</string>
     <string name="book_cover_wallpaper_ireader_summary">每次打开书籍时，更新 iReader 内建的“书籍封面”屏保。</string>
-    <string name="book_cover_wallpaper_ireader_select_system_option">请先用 iReader 内建阅读器打开任意书籍，再到设备的屏保设置中选择“书籍封面”并点击“应用”，然后返回 Hoshi。</string>
+    <string name="book_cover_wallpaper_ireader_select_system_option">请先用 iReader 内建阅读器打开任意书籍，再到设备的屏保设置中选择“书籍封面”并点击“应用”，然后返回 Akari Plus。</string>
     <string name="book_cover_wallpaper_ireader_not_supported">此设备或固件不支持 iReader 私有屏保集成。</string>
     <string name="book_cover_wallpaper_ireader_not_selected_error">无法更新 iReader 屏保。请先用内建阅读器打开任意书籍，再到设备的屏保设置中选择“书籍封面”并点击“应用”。</string>
     <string name="book_cover_wallpaper_vendor_integrations">墨水屏厂商适配</string>
@@ -1049,8 +1049,8 @@
     <string name="sasayaki_transcription_fast_description">占用更多设备资源，可能缩短转写时间，也可能增加发热。</string>
     <string name="sync_provider">同步服务</string>
     <string name="sync_provider_ttu">ッツ/yatsu</string>
-    <string name="sync_hoshi_description">在 Hoshi Reader 设备之间同步书库。</string>
-    <string name="sync_unsupported_format">此书库使用不支持的同步格式。请更新 Hoshi Reader 后再同步。</string>
+    <string name="sync_hoshi_description">在你的设备之间同步书库。</string>
+    <string name="sync_unsupported_format">此书库使用不支持的同步格式。请更新 Akari Plus 后再同步。</string>
     <string name="sync_book_deleted">此书籍已被删除。</string>
     <string name="sync_book_not_uploaded">此书籍尚未上传。</string>
     <string name="sync_last_sync">上次同步</string>
@@ -1084,7 +1084,7 @@
     <string name="tts_tab_voice" comment="TTS panel tab containing source, voice and rate controls.">音源</string>
     <string name="tts_tab_dictionary">文本替换</string>
     <string name="tts_rate_label">引擎语速</string>
-    <string name="tts_playback_rate">Hoshi 播放速度</string>
+    <string name="tts_playback_rate">Akari Plus 播放速度</string>
     <string name="tts_rate_value">%1$.2f×</string>
     <string name="tts_enabled">启用 TTS</string>
     <string name="tts_previous_sentence" comment="Move between synthesized text sentences.">上一句</string>
@@ -1185,7 +1185,7 @@
         <item quantity="other">%1$d 句</item>
     </plurals>
     <string name="tts_sentence_pause" comment="TTS synthesis parameter">句间额外停顿</string>
-    <string name="tts_sentence_pause_hint" comment="TTS synthesis parameter">连续朗读时由 Hoshi 在两句间等待，此时长不会加入导出的音频。</string>
+    <string name="tts_sentence_pause_hint" comment="TTS synthesis parameter">连续朗读时由 Akari Plus 在两句间等待，此时长不会加入导出的音频。</string>
     <string name="tts_synthesis_volume" comment="TTS synthesis parameter">合成音量</string>
     <string name="tts_milliseconds" comment="TTS synthesis parameter">%1$d 毫秒</string>
     <string name="tts_relative_percent" comment="TTS synthesis parameter">%1$+d%%</string>
@@ -1259,10 +1259,10 @@
     <string name="profiles_update_failed">无法更新配置。</string>
     <string name="reader_appearance_font_delete_failed">无法删除字体。</string>
     <string name="sasayaki_transcription_error_unknown">转录失败。</string>
-    <string name="update_install_permission_required">允许 Hoshi Reader 安装未知应用，然后再次点按“安装”。</string>
-    <string name="update_install_permission_settings_failed">在 Android 设置中允许 Hoshi Reader 安装未知应用，然后再次点按“安装”。</string>
+    <string name="update_install_permission_required">允许 Akari Plus 安装未知应用，然后再次点按“安装”。</string>
+    <string name="update_install_permission_settings_failed">在 Android 设置中允许 Akari Plus 安装未知应用，然后再次点按“安装”。</string>
     <string name="update_installer_unavailable">此设备上没有可用的 APK 安装程序。</string>
-    <string name="update_installer_blocked">Android 阻止了安装程序。请允许 Hoshi Reader 安装未知应用，然后再次点按“安装”。</string>
+    <string name="update_installer_blocked">Android 阻止了安装程序。请允许 Akari Plus 安装未知应用，然后再次点按“安装”。</string>
     <string name="diagnostics_load_failed">无法加载诊断信息。</string>
     <string name="diagnostics_share_failed">无法分享诊断信息。</string>
     <string name="reader_image_load_failed">无法显示图片。</string>
@@ -1319,15 +1319,16 @@
     <string name="preview_unavailable">当前没有可用的预览版。</string>
     <string name="preview_check_failed">无法查询预览版</string>
     <string name="preview_download_failed">无法准备预览版 APK</string>
-    <string name="preview_download_title">Hoshi Reader 预览版 %1$s</string>
+    <string name="preview_download_title">Akari Plus 预览版 %1$s</string>
     <string name="preview_downloading">正在下载预览版…</string>
     <string name="preview_downloaded">预览版已下载，可以安装。</string>
 
     <string name="about_project">项目</string>
-    <string name="about_android_project">Hoshi Reader Android</string>
+    <string name="about_android_project">Akari Plus</string>
+    <string name="about_original_project">Hoshi Reader Android</string>
     <string name="about_ios_project">Hoshi Reader iOS</string>
     <string name="about_support">捐赠</string>
-    <string name="about_support_footer">如果 Hoshi 对你有帮助，欢迎支持开发。</string>
+    <string name="about_support_footer">Akari Plus 基于 Hoshi Reader Android 开发。欢迎支持原作者。</string>
     <string name="about_sponsors">GitHub Sponsors</string>
     <string name="about_kofi">Ko-fi</string>
     <string name="about_wechat">微信赞赏</string>
@@ -1432,4 +1433,41 @@
     <string name="reader_count_words" comment="Reader progress count unit">词</string>
     <string name="reader_count_pages" comment="Reader progress count unit">页</string>
     <string name="reader_page_measurement_failed">无法计算阅读页数</string>
+    <string name="settings_group_reading">阅读体验</string>
+    <string name="settings_group_lookup">查词与学习</string>
+    <string name="settings_group_app">应用</string>
+    <string name="settings_sync_card_title">在每台设备上继续阅读</string>
+    <string name="settings_sync_card_message">通过 Google 云端硬盘同步。Akari Plus 只能看到自己创建的文件。</string>
+    <string name="bookshelf_continue_reading">继续阅读</string>
+    <string name="bookshelf_empty_restore">从 Google 云端硬盘恢复</string>
+    <string name="bookshelf_import_files_hint">从手机选择一本或多本</string>
+    <string name="bookshelf_import_folder_hint">包含子文件夹中的所有 EPUB</string>
+    <string name="onboarding_welcome">阅读真正的日语书。点一下单词，就能理解它在句子里的意思。</string>
+    <string name="onboarding_start">开始使用</string>
+    <string name="onboarding_have_library">我的书库已在 Google 云端硬盘中</string>
+    <string name="onboarding_dictionaries_title">选择辞典</string>
+    <string name="onboarding_dictionaries_message">点按单词时会显示这些辞典。以后可以继续添加。</string>
+    <string name="onboarding_done">打开我的书库</string>
+    <string name="onboarding_skip">暂时不要</string>
+    <string name="onboarding_continue_background">在后台继续</string>
+    <string name="dictionary_empty_title">查询任何单词</string>
+    <string name="dictionary_empty_message">输入或粘贴日语文本。查过的单词会留在这里，方便再次打开。</string>
+    <string name="dictionary_missing_title">还没有辞典</string>
+    <string name="dictionary_missing_message">添加辞典后，点按任何单词即可查看释义。</string>
+    <string name="dictionary_missing_action">添加辞典</string>
+    <string name="dictionary_no_match_format">没有找到“%1$s”</string>
+    <string name="dictionary_no_match_hint">请检查写法，或尝试辞书形，例如用 食べる 代替 食べた。</string>
+    <string name="statistics_empty_title">这里会显示你的阅读记录</string>
+    <string name="statistics_empty_message">阅读一分钟后，时长、速度和连续天数就会开始记录。</string>
+    <string name="statistics_empty_action">前往书库</string>
+    <string name="statistics_goal_met">今日目标已完成</string>
+    <plurals name="statistics_minutes_to_goal">
+        <item quantity="other">距离目标还有 %1$d 分钟</item>
+    </plurals>
+    <plurals name="statistics_characters_to_goal">
+        <item quantity="other">距离目标还有 %1$s 字</item>
+    </plurals>
+    <plurals name="statistics_days_in_a_row">
+        <item quantity="other">连续 %1$d 天</item>
+    </plurals>
 </resources>

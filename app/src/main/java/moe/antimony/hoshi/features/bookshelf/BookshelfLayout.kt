@@ -11,15 +11,19 @@ internal const val CollapsedShelfCoverSpacingDp = 12
 
 internal val MainShellLayoutSpec.bookGridSpacingDp: Int
     get() = when (width) {
-        MainShellWidth.Compact -> 16
+        MainShellWidth.Compact -> 12
         MainShellWidth.Medium -> 20
         MainShellWidth.Expanded -> 24
     }
 
 internal fun MainShellLayoutSpec.bookGridColumns(contentWidthDp: Int): Int {
-    val minCellWidth = if (width == MainShellWidth.Expanded) 176 else 148
+    val minCellWidth = when (width) {
+        MainShellWidth.Compact -> 96
+        MainShellWidth.Medium -> 148
+        MainShellWidth.Expanded -> 176
+    }
     val maxColumns = when (width) {
-        MainShellWidth.Compact -> 2
+        MainShellWidth.Compact -> 3
         MainShellWidth.Medium -> 3
         MainShellWidth.Expanded -> 5
     }
@@ -32,7 +36,7 @@ internal fun MainShellLayoutSpec.collapsedShelfPreviewColumns(contentWidthDp: In
     val adaptiveColumns =
         ((available + CollapsedShelfCoverSpacingDp) / (CollapsedShelfCoverTargetWidthDp + CollapsedShelfCoverSpacingDp))
             .coerceAtLeast(1)
-    val minimumPreviewColumns = (bookGridColumns(contentWidthDp) + 2).coerceAtLeast(4)
+    val minimumPreviewColumns = (bookGridColumns(contentWidthDp) + 1).coerceAtLeast(4)
     return maxOf(adaptiveColumns, minimumPreviewColumns)
 }
 

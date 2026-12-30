@@ -5,6 +5,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import moe.antimony.hoshi.AppRepository
 import moe.antimony.hoshi.ui.diagnosticMessage
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -81,7 +82,7 @@ internal fun GitHubRelease.availableUpdateOrNull(
 
     val normalizedVersion = releaseVersion.toString()
     val selectedAsset = supportedAbis.firstNotNullOfOrNull { abi ->
-        assets.singleOrNull { it.name == "Hoshi-Reader-v$normalizedVersion-$abi.apk" }
+        assets.singleOrNull { it.name == "Akari-Plus-v$normalizedVersion-$abi.apk" }
     } ?: return null
     return AvailableUpdate(
         versionName = normalizedVersion,
@@ -143,7 +144,7 @@ internal class GitHubReleaseUpdateRepository(
 
     companion object {
         const val LatestReleaseUrl =
-            "https://api.github.com/repos/HuangAntimony/Hoshi-Reader-Android/releases/latest"
+            "https://api.github.com/repos/$AppRepository/releases/latest"
     }
 }
 
@@ -260,7 +261,7 @@ internal fun <T> readGitHubApi(
     client: GitHubHttpClient,
     parse: (String, Boolean) -> T,
 ): T {
-    val headers = mapOf("Accept" to "application/vnd.github+json", "User-Agent" to "Hoshi-Reader-Android")
+    val headers = mapOf("Accept" to "application/vnd.github+json", "User-Agent" to "Akari-Plus-Android")
     val failures = mutableListOf<Pair<String, Throwable>>()
     (listOf(url) + mirrorPrefixes.map { it + url }).distinct().forEachIndexed { index, candidate ->
         try {

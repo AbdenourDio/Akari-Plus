@@ -1,5 +1,14 @@
 package moe.antimony.hoshi.features.dictionary
 
+import moe.antimony.hoshi.ui.HoshiEmptyState
+import moe.antimony.hoshi.ui.HoshiButton
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Box
 import moe.antimony.hoshi.navigation.MainTabScaffold
 import moe.antimony.hoshi.ui.theme.LocalHoshiEInkMode
 import moe.antimony.hoshi.ui.theme.hoshiSurfaces
@@ -156,6 +165,7 @@ internal fun DictionarySearchView(
     focusRequestKey: Int = 0,
     pendingLookupRequest: PendingDictionaryLookupRequest? = null,
     onPendingLookupConsumed: () -> Unit = {},
+    onOpenDictionaries: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -168,6 +178,11 @@ internal fun DictionarySearchView(
     val uiState by rememberDictionarySearchState(session, searchViewModel)
     val historyState by searchViewModel.historyState.collectAsStateWithLifecycle()
     if (isActive) DictionaryLookupError(historyState.operationError, searchViewModel::dismissHistoryError)
+    // Installed dictionaries can change on another tab, so look again on each visit.
+    val dictionaryRepository = appContainer.dictionaryRepository
+    val hasDictionaries by produceState<Boolean?>(null, isActive, dictionaryRepository) {
+        if (isActive) value = withContext(Dispatchers.IO) { dictionaryRepository.loadDictionaries().values.any { it.isNotEmpty() } }
+    }
     val ankiUiState by ankiViewModel.popupUiState.collectAsStateWithLifecycle()
     var ankiOperationError by remember { mutableStateOf<Throwable?>(null) }
     var ankiSynchronizationWarning by remember { mutableStateOf<Throwable?>(null) }
@@ -687,10 +702,11 @@ internal fun DictionarySearchView(
                 text = requireNotNull(uiState.errorMessage).asString(),
                 modifier = Modifier.fillMaxSize(),
             )
-            uiState.hasSearched && !uiState.isSearching && !uiState.showLookupHistory -> DictionarySearchMessage(
-                text = "",
-                modifier = Modifier.fillMaxSize(),
-            )
+        }
+        // The searched text stays above this message and its characters can still be tapped.
+        // Their popup opens in the WebView below, so the message leaves while one is open.
+        if (uiState.hasLookupContent && !uiState.hasResults && uiState.popups.isEmpty()) {
+            DictionaryNoMatch(uiState.lastQuery, hasDictionaries, onOpenDictionaries, Modifier.align(Alignment.Center))
         }
         // Reentry starts before layout: never collapse the retained iframe to a zero-size
         // placeholder. Empty/profile resets still need to clear its stack immediately.
@@ -759,7 +775,54 @@ internal fun DictionarySearchView(
                 onRetry = searchViewModel::retryHistoryLoad,
                 modifier = Modifier.fillMaxSize().imePadding(),
             )
+            if (uiState.showLookupHistory && historyState.isLoaded && historyState.entries.isEmpty() && historyState.loadError == null) {
+                Box(
+                    Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    if (hasDictionaries == false) MissingDictionaries(onOpenDictionaries)
+                    else if (hasDictionaries == true) HoshiEmptyState(
+                        title = stringResource(R.string.dictionary_empty_title),
+                        message = stringResource(R.string.dictionary_empty_message),
+                    )
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun DictionaryNoMatch(query: String, hasDictionaries: Boolean?, onOpenDictionaries: () -> Unit, modifier: Modifier) {
+    if (hasDictionaries == false) {
+        MissingDictionaries(onOpenDictionaries, modifier)
+        return
+    }
+    Column(modifier.widthIn(max = 420.dp).padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            stringResource(R.string.dictionary_no_match_format, query),
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            stringResource(R.string.dictionary_no_match_hint),
+            modifier = Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = hoshiSurfaces.muted,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun MissingDictionaries(onOpenDictionaries: () -> Unit, modifier: Modifier = Modifier) {
+    HoshiEmptyState(
+        title = stringResource(R.string.dictionary_missing_title),
+        message = stringResource(R.string.dictionary_missing_message),
+        modifier = modifier,
+    ) {
+        HoshiButton(onClick = onOpenDictionaries) { Text(stringResource(R.string.dictionary_missing_action)) }
     }
 }
 

@@ -167,6 +167,10 @@ internal class DisplaySettingsViewModel internal constructor(
 
     fun dismissPaletteEditor() = _uiState.update { it.copy(paletteDraft = null) }
 
+    fun selectAppAccent() = save {
+        updateSettings { it.copy(accentSource = DisplayAccentSource.Hoshi) }
+    }
+
     fun selectSystemAccent() = save {
         updateSettings { it.copy(accentSource = DisplayAccentSource.System) }
     }

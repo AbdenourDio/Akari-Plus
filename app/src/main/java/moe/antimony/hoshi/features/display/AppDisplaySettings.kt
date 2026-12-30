@@ -19,6 +19,8 @@ enum class DisplayPaletteSlot {
 
 @Serializable
 enum class DisplayAccentSource {
+    /** The app's own night and day palette. */
+    Hoshi,
     System,
     Custom,
 }
@@ -43,7 +45,7 @@ data class AppDisplaySettings(
         customBackgroundColor = 0xFF000000L,
         customTextColor = 0xFFFFFFFFL,
     ),
-    val accentSource: DisplayAccentSource = DisplayAccentSource.System,
+    val accentSource: DisplayAccentSource = DisplayAccentSource.Hoshi,
     val accentSeed: Long = DefaultAccentSeed,
     val eInkMode: Boolean = false,
     val eInkDarkTheme: Boolean? = null,
@@ -160,9 +162,9 @@ private data class DisplayColors(
 )
 
 private fun DisplayPaletteSelection.resolvedColors(): DisplayColors = when (preset) {
-    DisplayPalettePreset.Light -> DisplayColors(OpaqueWhite, OpaqueBlack, 0xB3111111L)
+    DisplayPalettePreset.Light -> DisplayColors(0xFFFBF8F1L, 0xFF1E1B16L, 0xB31E1B16L)
     DisplayPalettePreset.Sepia -> DisplayColors(0xFFF2E2C9L, 0xFF332A1BL, 0xB35C5448L)
-    DisplayPalettePreset.Dark -> DisplayColors(OpaqueBlack, OpaqueWhite, 0xCCFFFFFFL)
+    DisplayPalettePreset.Dark -> DisplayColors(0xFF111318L, 0xFFE3DFD3L, 0xCCE3DFD3L)
     DisplayPalettePreset.DarkSepia -> DisplayColors(0xFF17150FL, 0xFFF2E2C9L, 0xCCF2E2C9L)
     DisplayPalettePreset.Custom -> DisplayColors(
         customBackgroundColor.argbColor(),

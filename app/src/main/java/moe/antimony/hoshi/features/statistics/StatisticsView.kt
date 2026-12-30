@@ -36,6 +36,8 @@ import moe.antimony.hoshi.navigation.MainShellLayoutSpec
 import moe.antimony.hoshi.navigation.MainTabHeadingScaffold
 import moe.antimony.hoshi.ui.ErrorDetailsText
 import moe.antimony.hoshi.ui.HoshiAlertDialog
+import moe.antimony.hoshi.ui.HoshiButton
+import moe.antimony.hoshi.ui.HoshiEmptyState
 import moe.antimony.hoshi.ui.HoshiPageLoading
 import moe.antimony.hoshi.ui.asString
 
@@ -46,6 +48,7 @@ internal fun StatisticsView(
     layoutSpec: MainShellLayoutSpec,
     onOpenBook: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenLibrary: () -> Unit = {},
     viewModel: StatisticsViewModel = hiltViewModel(),
 ) {
     // The dashboard keeps its last values during refresh. A loading flag alone must
@@ -90,6 +93,18 @@ internal fun StatisticsView(
                         Text(stringResource(R.string.settings_retry))
                     }
                     else -> HoshiPageLoading()
+                }
+            }
+            return@MainTabHeadingScaffold
+        }
+        // Zeros on every chart say nothing. Explain what will appear here instead.
+        if (uiState.history.readingDays == 0 && uiState.emptyState?.hasPartialReadError != true) {
+            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
+                HoshiEmptyState(
+                    title = stringResource(R.string.statistics_empty_title),
+                    message = stringResource(R.string.statistics_empty_message),
+                ) {
+                    HoshiButton(onClick = onOpenLibrary) { Text(stringResource(R.string.statistics_empty_action)) }
                 }
             }
             return@MainTabHeadingScaffold

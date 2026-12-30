@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a bug you have experienced in Hoshi Reader Android
+description: Report a bug you have experienced in Akari Plus
 title: '[Bug]: '
 labels: ["bug"]
 body:
@@ -30,8 +30,7 @@ body:
         For EPUB import errors, open errors, page crashes, or formatting
         issues, upload a .zip containing the EPUB if you can share it publicly
         and legally. You can also attach screenshots or screen recordings. If
-        you cannot share the book publicly, say so in the description and send
-        it by Discord DM or email it to HuangAntimony@gmail.com.
+        you cannot share the book publicly, say so in the description.
       placeholder: Drag and drop the .zip archive, screenshots, or screen recordings here.
     validations:
       required: false
@@ -60,7 +59,7 @@ body:
   - type: input
     id: app-version
     attributes:
-      label: Hoshi Reader Android version or build commit
+      label: Akari Plus version or build commit
       description: >-
         For a Preview version, enter the commit SHA shown as Build commit in
         the app's About screen. For other builds, enter the app version or the

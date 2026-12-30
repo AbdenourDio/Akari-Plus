@@ -101,11 +101,11 @@ class ProcessExitDiagnosticsTest {
 
         val text = report.toShareText()
 
-        assertTrue(text.contains("Hoshi Diagnostics"))
+        assertTrue(text.contains("Akari Plus Diagnostics"))
         assertTrue(text.contains("Package: moe.antimony.hoshi.debug"))
         assertTrue(text.contains("Version: 0.1.5 (105)"))
         assertTrue(text.contains("0123456789abcdef0123456789abcdef01234567"))
-        assertTrue(text.contains("https://github.com/HuangAntimony/Hoshi-Reader-Android/tree/0123456789abcdef0123456789abcdef01234567"))
+        assertTrue(text.contains("https://github.com/AbdenourDio/E-Reader/tree/0123456789abcdef0123456789abcdef01234567"))
         assertTrue(text.contains("Android SDK: 35"))
         assertTrue(text.contains("WebView: com.google.android.webview 125.0.6422.165"))
         assertTrue(text.contains("Crash 1"))

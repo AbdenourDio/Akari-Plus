@@ -30,6 +30,7 @@ import kotlinx.coroutines.CancellationException
 import moe.antimony.hoshi.ui.withErrorDetails
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import moe.antimony.hoshi.AppRepository
 import moe.antimony.hoshi.BuildConfig
 import moe.antimony.hoshi.BuildCommit
 import moe.antimony.hoshi.LocalHoshiUiDependencies
@@ -47,7 +48,7 @@ import moe.antimony.hoshi.features.settings.settingsSegment
 import moe.antimony.hoshi.features.settings.SettingsSection
 import moe.antimony.hoshi.features.settings.SettingsNavigationRow
 
-private const val GitHubRepositoryUrl = "https://github.com/HuangAntimony/Hoshi-Reader-Android"
+private const val GitHubRepositoryUrl = "https://github.com/$AppRepository"
 
 @Composable
 internal fun AboutScreen(
@@ -250,6 +251,7 @@ internal fun AboutScreen(
             }
             item {
                 SettingsSection(title = stringResource(R.string.about_related_projects)) {
+                    AboutLinkRow(stringResource(R.string.about_original_project), "https://github.com/HuangAntimony/Hoshi-Reader-Android", openLink)
                     AboutLinkRow(stringResource(R.string.about_ios_project), "https://github.com/Manhhao/Hoshi-Reader", openLink)
                     AboutLinkRow(stringResource(R.string.about_desktop_project), "https://github.com/Manhhao/Hoshi-Reader-Desktop", openLink)
                 }

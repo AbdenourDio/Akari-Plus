@@ -1,38 +1,17 @@
 <div align="center">
 
-# Hoshi Reader Android
+# Akari Plus
 
 ![Platform](https://img.shields.io/badge/platform-Android-lightgrey)
 ![License](https://img.shields.io/badge/license-GPLv3-blue)
-[![Download](https://img.shields.io/github/downloads/HuangAntimony/Hoshi-Reader-Android/total?label=download)](https://github.com/HuangAntimony/Hoshi-Reader-Android/releases)
-[![Latest download](https://img.shields.io/github/downloads/HuangAntimony/Hoshi-Reader-Android/latest/total?label=latest%20download)](https://github.com/HuangAntimony/Hoshi-Reader-Android/releases/latest)
+[![Download](https://img.shields.io/github/downloads/AbdenourDio/E-Reader/total?label=download)](https://github.com/AbdenourDio/E-Reader/releases)
+[![Latest download](https://img.shields.io/github/downloads/AbdenourDio/E-Reader/latest/total?label=latest%20download)](https://github.com/AbdenourDio/E-Reader/releases/latest)
 
 **English** | [简体中文](README.zh-CN.md)
 
-Hoshi Reader Android is an EPUB reader for Japanese, English, Chinese, and Korean immersion, with Yomitan lookup, Anki card creation, audiobook read-along, text-to-speech, and e-ink display options.
+Akari Plus is an EPUB reader for Japanese, English, Chinese, and Korean immersion, with Yomitan lookup, Anki card creation, audiobook read-along, text-to-speech, and e-ink display options.
 
-This project brings [Hoshi Reader](https://github.com/Manhhao/Hoshi-Reader) to Android with native UI and Android-specific features.
-
-<table>
-  <tr>
-    <td><img src="docs/images/readme/bookshelf.jpg" alt="Bookshelf" width="100%"></td>
-    <td><img src="docs/images/readme/reader-lookup-popup.jpg" alt="Reader lookup popup" width="100%"></td>
-    <td><img src="docs/images/readme/reader-dark-theme.jpg" alt="Dark reader" width="100%"></td>
-    <td><img src="docs/images/readme/reader-eink-mode.jpg" alt="E-ink reader" width="100%"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/readme/sasayaki-audiobook.jpg" alt="Sasayaki audiobook" width="100%"></td>
-    <td><img src="docs/images/readme/reader-statistics.jpg" alt="Reader statistics" width="100%"></td>
-    <td><img src="docs/images/readme/reader-highlights.jpg" alt="Reader highlights" width="100%"></td>
-    <td><img src="docs/images/readme/dictionary-recursive-lookup.jpg" alt="Dictionary recursive lookup" width="100%"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/readme/reader-appearance-settings.jpg" alt="Reader appearance settings" width="100%"></td>
-    <td><img src="docs/images/readme/dictionary-management.jpg" alt="Dictionary management" width="100%"></td>
-    <td><img src="docs/images/readme/anki-card-settings.jpg" alt="Anki card settings" width="100%"></td>
-    <td><img src="docs/images/readme/sync-settings.jpg" alt="Sync settings" width="100%"></td>
-  </tr>
-</table>
+Akari Plus is built on [Hoshi Reader Android](https://github.com/HuangAntimony/Hoshi-Reader-Android) by HuangAntimony, which brings [Hoshi Reader](https://github.com/Manhhao/Hoshi-Reader) to Android. It adds AI explanations and its own design, and is not affiliated with either project.
 
 </div>
 
@@ -86,21 +65,21 @@ This project brings [Hoshi Reader](https://github.com/Manhhao/Hoshi-Reader) to A
 
 ### Text-To-Speech
 
-- Use device, online, or self-hosted voices with background playback. Hoshi remembers your last source for each content language (Japanese, English, Chinese, or Korean). Each source has its own voices, speech rate, playback speed, pitch, preloading and pause settings for that language.
+- Use device, online, or self-hosted voices with background playback. Akari Plus remembers your last source for each content language (Japanese, English, Chinese, or Korean). Each source has its own voices, speech rate, playback speed, pitch, preloading and pause settings for that language.
 - Replay dialogue marked with Japanese, curly, or straight double quotes within a paragraph; optionally split long sentences at clause punctuation for finer skipping and replay.
 - Customize global or book-specific pronunciation dictionaries with regex replacements and furigana readings.
 
 ### Sync And Backup
 
-- Sync books and reading data through Google Drive, compatible with Hoshi Reader iOS, Hoshi Reader Desktop, and ッツ Reader.
+- Sync books and reading data between your devices through Google Drive, or use ッツ Reader's Drive sync.
 - Download cloud books on demand and remove local copies independently.
 - Import and export ッツ bookdata and `.hoshi` backups.
 
-## Download Hoshi Reader Android APK
+## Download Akari Plus APK
 
-Download the latest Hoshi Reader Android APK from [GitHub Releases](https://github.com/HuangAntimony/Hoshi-Reader-Android/releases/latest).
+Download the latest Akari Plus APK from [GitHub Releases](https://github.com/AbdenourDio/E-Reader/releases/latest).
 
-Hoshi Reader Android requires Android 8.0 or later.
+Akari Plus requires Android 8.0 or later.
 
 ## Development Status
 
@@ -109,21 +88,21 @@ See [docs/CHANGELOG.md](docs/CHANGELOG.md) for released changes and work under U
 
 ## Feature Requests
 
-Submit ideas and describe your reading use case in this repository's [Issues](https://github.com/HuangAntimony/Hoshi-Reader-Android/issues).
+Submit ideas and describe your reading use case in this repository's [Issues](https://github.com/AbdenourDio/E-Reader/issues).
 
 ## Support Development
 
-If Hoshi helps your reading, you can support development through [GitHub Sponsors](https://github.com/sponsors/HuangAntimony) or [Ko-fi](https://ko-fi.com/huangantimony).
+To support the author of Hoshi Reader Android, use [GitHub Sponsors](https://github.com/sponsors/HuangAntimony) or [Ko-fi](https://ko-fi.com/huangantimony).
 
 ## Privacy And Data
 
-Hoshi Reader Android stores imported books, dictionaries, fonts, audiobook data, reading progress, highlights, statistics, and settings locally in app storage.
+Akari Plus stores imported books, dictionaries, fonts, audiobook data, reading progress, highlights, statistics, and settings locally in app storage.
 
-Hoshi Google Drive sync uses Google Play Services sign-in, with browser OAuth when Play Services is unavailable. TTU sync uses a user-configured Google Cloud OAuth device-code flow. Both request access only to files used with the app. Anki card mining talks to AnkiDroid or the configured AnkiConnect endpoint. Online or self-hosted TTS sends narration text to the selected provider. AI explanations send the tapped word, its sentence and the book title to Google's Gemini API with your key, only when you tap the AI button. Update checks read GitHub release metadata.
+Google Drive sync uses Google Play Services sign-in, with browser OAuth when Play Services is unavailable. TTU sync uses a user-configured Google Cloud OAuth device-code flow. Both request access only to files used with the app. Anki card mining talks to AnkiDroid or the configured AnkiConnect endpoint. Online or self-hosted TTS sends narration text to the selected provider. AI explanations send the tapped word, its sentence and the book title to Google's Gemini API with your key, only when you tap the AI button. Update checks read GitHub release metadata.
 
 ## Attribution
 
-Hoshi Reader Android builds on this ecosystem:
+Akari Plus builds on this ecosystem:
 
 - [Hoshi Reader iOS](https://github.com/Manhhao/Hoshi-Reader) as the reference implementation.
 - [hoshidicts](https://github.com/Manhhao/hoshidicts) and [hoshidicts-kotlin-bridge](https://github.com/Manhhao/hoshidicts-kotlin-bridge) for Yomitan dictionary support.
@@ -137,15 +116,3 @@ Hoshi Reader Android builds on this ecosystem:
 ## License
 
 Distributed under the GNU General Public License v3.0. See [LICENSE](LICENSE) for details.
-
-## Star History
-
-If Hoshi Reader Android helps your reading workflow, please consider giving the project a star.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=HuangAntimony/Hoshi-Reader-Android&type=date&theme=dark&legend=top-left" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=HuangAntimony/Hoshi-Reader-Android&type=date&legend=top-left" />
-    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=HuangAntimony/Hoshi-Reader-Android&type=date&legend=top-left" />
-  </picture>
-</p>

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
@@ -53,6 +54,8 @@ import moe.antimony.hoshi.R
 import moe.antimony.hoshi.content.ContentLanguageProfile
 import moe.antimony.hoshi.ui.theme.LocalHoshiEInkMode
 import moe.antimony.hoshi.ui.theme.hoshiContainerOutline
+
+private val HoshiSearchFieldShape = RoundedCornerShape(18.dp)
 
 // The field grows from the button's bounds. Search and Back travel between their own slots.
 internal class SearchHeaderTransition(
@@ -99,7 +102,7 @@ internal fun <T> HoshiSearchHeader(
                 boundsTransform = transform,
                 // Reveal the field without scaling or reflowing its text on every frame.
                 resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.None, Alignment.CenterStart),
-                clipInOverlayDuringTransition = OverlayClip(SearchBarDefaults.inputFieldShape),
+                clipInOverlayDuringTransition = OverlayClip(HoshiSearchFieldShape),
             )
             val button = Modifier.sharedBounds(
                 sharedContentState = rememberSharedContentState("search-button"),
@@ -198,13 +201,14 @@ internal fun HoshiSearchInput(
         textFieldState = state,
         searchBarState = bar,
         onSearch = { onSubmit() },
-        modifier = modifier.then(transition.field).fillMaxWidth().hoshiContainerOutline(SearchBarDefaults.inputFieldShape),
+        modifier = modifier.then(transition.field).fillMaxWidth().hoshiContainerOutline(HoshiSearchFieldShape),
         enabled = enabled,
         readOnly = readOnly,
         keyboardOptions = contentLanguageProfile?.let { hoshiContentKeyboardOptions(it, imeAction = ImeAction.Search) }
             ?: KeyboardOptions(imeAction = ImeAction.Search),
         scrollState = scrollState,
         textStyle = textStyle,
+        shape = HoshiSearchFieldShape,
         colors = SearchBarDefaults.inputFieldColors(
             focusedContainerColor = containerColor,
             unfocusedContainerColor = containerColor,

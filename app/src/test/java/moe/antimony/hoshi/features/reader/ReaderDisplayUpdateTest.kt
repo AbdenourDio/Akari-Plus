@@ -37,7 +37,7 @@ class ReaderDisplayUpdateTest {
         assertEquals(light.readerContentReloadKey(), dark.readerContentReloadKey())
         val before = readerAppearanceUpdateKey(light, false, 0xFF000000, 0xFFFFFFFF)
         val after = readerAppearanceUpdateKey(dark, false, 0xFF000000, 0xFFFFFFFF)
-        assertEquals("#fff", before.backgroundColorCss.lowercase())
+        assertEquals("#fbf8f1", before.backgroundColorCss.lowercase())
         assertEquals("#000", after.backgroundColorCss.lowercase())
         assertEquals("1", after.eInkModeCss)
     }

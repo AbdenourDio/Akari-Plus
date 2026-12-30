@@ -1,38 +1,17 @@
 <div align="center">
 
-# Hoshi Reader Android
+# Akari Plus
 
 ![Platform](https://img.shields.io/badge/platform-Android-lightgrey)
 ![License](https://img.shields.io/badge/license-GPLv3-blue)
-[![Download](https://img.shields.io/github/downloads/HuangAntimony/Hoshi-Reader-Android/total?label=download)](https://github.com/HuangAntimony/Hoshi-Reader-Android/releases)
-[![Latest download](https://img.shields.io/github/downloads/HuangAntimony/Hoshi-Reader-Android/latest/total?label=latest%20download)](https://github.com/HuangAntimony/Hoshi-Reader-Android/releases/latest)
+[![Download](https://img.shields.io/github/downloads/AbdenourDio/E-Reader/total?label=download)](https://github.com/AbdenourDio/E-Reader/releases)
+[![Latest download](https://img.shields.io/github/downloads/AbdenourDio/E-Reader/latest/total?label=latest%20download)](https://github.com/AbdenourDio/E-Reader/releases/latest)
 
 [English](README.md) | **简体中文**
 
-Hoshi Reader Android 是一款面向日语、英语、汉语与韩语沉浸学习的 EPUB 阅读器，集成 Yomitan 辞典查词、Anki 制卡、有声书跟读和 TTS 朗读，并针对墨水屏优化。
+Akari Plus 是一款面向日语、英语、汉语与韩语沉浸学习的 EPUB 阅读器，集成 Yomitan 辞典查词、Anki 制卡、有声书跟读和 TTS 朗读，并针对墨水屏优化。
 
-本项目将 [Hoshi Reader](https://github.com/Manhhao/Hoshi-Reader) 带到 Android，提供原生界面和 Android 专属功能。
-
-<table>
-  <tr>
-    <td><img src="docs/images/readme/bookshelf.jpg" alt="书架" width="100%"></td>
-    <td><img src="docs/images/readme/reader-lookup-popup.jpg" alt="阅读器查词弹窗" width="100%"></td>
-    <td><img src="docs/images/readme/reader-dark-theme.jpg" alt="深色阅读器" width="100%"></td>
-    <td><img src="docs/images/readme/reader-eink-mode.jpg" alt="墨水屏阅读器" width="100%"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/readme/sasayaki-audiobook.jpg" alt="Sasayaki 有声书" width="100%"></td>
-    <td><img src="docs/images/readme/reader-statistics.jpg" alt="阅读统计" width="100%"></td>
-    <td><img src="docs/images/readme/reader-highlights.jpg" alt="阅读器高亮" width="100%"></td>
-    <td><img src="docs/images/readme/dictionary-recursive-lookup.jpg" alt="辞典递归查词" width="100%"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/readme/reader-appearance-settings.jpg" alt="阅读器外观设置" width="100%"></td>
-    <td><img src="docs/images/readme/dictionary-management.jpg" alt="辞典管理" width="100%"></td>
-    <td><img src="docs/images/readme/anki-card-settings.jpg" alt="Anki 制卡设置" width="100%"></td>
-    <td><img src="docs/images/readme/sync-settings.jpg" alt="同步设置" width="100%"></td>
-  </tr>
-</table>
+Akari Plus 基于 HuangAntimony 的 [Hoshi Reader Android](https://github.com/HuangAntimony/Hoshi-Reader-Android) 开发，后者将 [Hoshi Reader](https://github.com/Manhhao/Hoshi-Reader) 带到 Android。本项目加入了 AI 释义和自己的设计，与上述项目没有隶属关系。
 
 </div>
 
@@ -86,21 +65,21 @@ Hoshi Reader Android 是一款面向日语、英语、汉语与韩语沉浸学�
 
 ### TTS 朗读
 
-- 支持系统、在线或自托管语音朗读和后台播放。Hoshi 会记住每种内容语言（日、英、中、韩）上次选择的语音来源，并为该语言下的每个来源分别保存旁白和对话音色、引擎语速、播放速度、音高、预加载句数和停顿设置。
+- 支持系统、在线或自托管语音朗读和后台播放。Akari Plus 会记住每种内容语言（日、英、中、韩）上次选择的语音来源，并为该语言下的每个来源分别保存旁白和对话音色、引擎语速、播放速度、音高、预加载句数和停顿设置。
 - 支持同一段落内日式、弯引号和英文双引号内的对话独立重播，可开启“短句细分”，在分句标点处细分长句以便跳转和重播。
 - 自定义全局或单本书的发音词典，支持正则替换和振假名读音。
 
 ### 同步与备份
 
-- 通过 Google Drive 同步书籍和阅读数据，兼容 Hoshi Reader iOS、Hoshi Reader Desktop 与 ッツ Reader。
+- 通过 Google Drive 在你的设备之间同步书籍和阅读数据，也可以使用 ッツ Reader 的 Drive 同步。
 - 云端书籍按需下载，支持仅删除本地副本。
 - 支持 ッツ bookdata 和 `.hoshi` 备份导入/导出。
 
-## 下载 Hoshi Reader Android APK
+## 下载 Akari Plus APK
 
-请从 [GitHub Releases](https://github.com/HuangAntimony/Hoshi-Reader-Android/releases/latest) 下载最新的 Hoshi Reader Android APK。
+请从 [GitHub Releases](https://github.com/AbdenourDio/E-Reader/releases/latest) 下载最新的 Akari Plus APK。
 
-Hoshi Reader Android 需要 Android 8.0 或更高版本。
+Akari Plus 需要 Android 8.0 或更高版本。
 
 ## 使用指南
 
@@ -114,11 +93,11 @@ App 交互指南可以参考这篇 Hoshi Reader iOS 使用文档：[Hoshi Reader
 
 ## 功能请求
 
-请在本仓库的 [Issues](https://github.com/HuangAntimony/Hoshi-Reader-Android/issues) 提出建议，并描述你的阅读场景。
+请在本仓库的 [Issues](https://github.com/AbdenourDio/E-Reader/issues) 提出建议，并描述你的阅读场景。
 
 ## 支持开发
 
-如果 Hoshi 对你的阅读有帮助，欢迎通过 [GitHub Sponsors](https://github.com/sponsors/HuangAntimony)、[Ko-fi](https://ko-fi.com/huangantimony) 或微信赞赏支持开发。
+欢迎支持 Hoshi Reader Android 的作者： [GitHub Sponsors](https://github.com/sponsors/HuangAntimony)、[Ko-fi](https://ko-fi.com/huangantimony) 或微信赞赏。
 
 <details>
 <summary>微信赞赏</summary>
@@ -131,13 +110,13 @@ App 交互指南可以参考这篇 Hoshi Reader iOS 使用文档：[Hoshi Reader
 
 ## 隐私与数据
 
-Hoshi Reader Android 会把导入的书籍、辞典、字体、有声书数据、阅读进度、高亮、统计和设置保存在 App 本地存储中。
+Akari Plus 会把导入的书籍、辞典、字体、有声书数据、阅读进度、高亮、统计和设置保存在 App 本地存储中。
 
-Hoshi Google Drive 同步使用 Google Play Services 登录，不可用时使用浏览器 OAuth；TTU 同步使用由用户配置的 Google Cloud OAuth 设备代码流程。两者只请求访问与 App 关联的文件。Anki 制卡会与 AnkiDroid 或已配置的 AnkiConnect 地址通信。在线或自托管 TTS 会将朗读文本发送给所选服务。仅在点击 AI 按钮时，AI 释义才会使用你的密钥将所点词语、所在句子和书名发送到 Google 的 Gemini API。更新检查会读取 GitHub Release 元数据。
+Google Drive 同步使用 Google Play Services 登录，不可用时使用浏览器 OAuth；TTU 同步使用由用户配置的 Google Cloud OAuth 设备代码流程。两者只请求访问与 App 关联的文件。Anki 制卡会与 AnkiDroid 或已配置的 AnkiConnect 地址通信。在线或自托管 TTS 会将朗读文本发送给所选服务。仅在点击 AI 按钮时，AI 释义才会使用你的密钥将所点词语、所在句子和书名发送到 Google 的 Gemini API。更新检查会读取 GitHub Release 元数据。
 
 ## 鸣谢
 
-Hoshi Reader Android 基于以下生态：
+Akari Plus 基于以下生态：
 
 - [Hoshi Reader iOS](https://github.com/Manhhao/Hoshi-Reader)：参考实现。
 - [hoshidicts](https://github.com/Manhhao/hoshidicts) 及 [hoshidicts-kotlin-bridge](https://github.com/Manhhao/hoshidicts-kotlin-bridge)：Yomitan 辞典支持。
@@ -151,15 +130,3 @@ Hoshi Reader Android 基于以下生态：
 ## 许可证
 
 本项目基于 GNU General Public License v3.0 发布。详情见 [LICENSE](LICENSE)。
-
-## Star History
-
-如果 Hoshi Reader Android 对你的阅读有帮助，欢迎顺手点一个 Star。
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=HuangAntimony/Hoshi-Reader-Android&type=date&theme=dark&legend=top-left" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=HuangAntimony/Hoshi-Reader-Android&type=date&legend=top-left" />
-    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=HuangAntimony/Hoshi-Reader-Android&type=date&legend=top-left" />
-  </picture>
-</p>

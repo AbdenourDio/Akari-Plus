@@ -565,7 +565,7 @@ internal enum class DictionaryDestination : NavKey {
     CustomCss,
 }
 
-private val DictionaryType.displayNameRes: Int
+internal val DictionaryType.displayNameRes: Int
     get() = when (this) {
         DictionaryType.Term -> R.string.dictionary_type_term
         DictionaryType.Frequency -> R.string.dictionary_type_frequency

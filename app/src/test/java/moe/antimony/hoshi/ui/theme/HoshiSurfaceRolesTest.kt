@@ -11,7 +11,8 @@ class HoshiSurfaceRolesTest {
     @Test fun accentSourceUsesSystemThenFallbackAndManualSeedOnEveryAndroidVersion() {
         val system = hoshiSeedColorScheme(0xFF00796B, false)
         assertEquals(system.primary, hoshiColorScheme(false, false, systemColorScheme = system).primary)
-        assertEquals(Purple40, hoshiColorScheme(false, false, systemColorScheme = null).primary)
+        assertEquals(DayLibraryColors, hoshiColorScheme(false, false, systemColorScheme = null))
+        assertEquals(NightLibraryColors, hoshiColorScheme(true, false, systemColorScheme = null))
         val manual = hoshiSeedColorScheme(0xFFC62828, false)
         assertEquals(manual.primary, hoshiColorScheme(false, false, accentSeed = 0xFFC62828, systemColorScheme = system).primary)
         assertEquals(manual.primary, hoshiColorScheme(false, false, accentSeed = 0xFFC62828, systemColorScheme = null).primary)
@@ -66,6 +67,32 @@ class HoshiSurfaceRolesTest {
             val roles = hoshiSurfaceRoles(hoshiColorScheme(dark, false), dark, false)
             assertTrue(roles.group.luminance() > roles.page.luminance())
             assertFalse(roles.outlineContainers)
+        }
+    }
+
+    @Test fun appPalettesKeepTextReadableAndCardEdgesQuiet() {
+        for (dark in listOf(false, true)) {
+            val scheme = hoshiColorScheme(dark, false)
+            val roles = hoshiSurfaceRoles(scheme, dark, false)
+            val accent = hoshiAccentRoles(scheme)
+            listOf(
+                roles.page to roles.content,
+                roles.group to roles.content,
+                roles.nested to roles.content,
+                roles.page to roles.muted,
+                roles.group to roles.muted,
+                roles.page to accent.ink,
+                roles.group to accent.ink,
+                accent.fill to accent.onFill,
+                scheme.primary to scheme.onPrimary,
+                scheme.primaryContainer to scheme.onPrimaryContainer,
+                scheme.secondaryContainer to scheme.onSecondaryContainer,
+                scheme.tertiaryContainer to scheme.onTertiaryContainer,
+                scheme.error to scheme.onError,
+            ).forEachIndexed { index, (background, text) ->
+                assertTrue("dark=$dark pair=$index contrast=${contrast(background, text)}", contrast(background, text) >= 4.5f)
+            }
+            assertTrue(contrast(roles.divider, roles.group) in 1.15f..1.6f)
         }
     }
 

@@ -42,11 +42,11 @@ internal class AndroidGalleryImageDestination(context: Context) : GalleryImageDe
             put(MediaStore.Images.Media.DISPLAY_NAME, name)
             put(MediaStore.Images.Media.MIME_TYPE, "image/png")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Hoshi Reader")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Akari Plus")
                 put(MediaStore.Images.Media.IS_PENDING, 1)
             } else {
                 @Suppress("DEPRECATION")
-                val directory = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Hoshi Reader")
+                val directory = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Akari Plus")
                 if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Unable to create image directory: $directory")
                 @Suppress("DEPRECATION")
                 put(MediaStore.Images.Media.DATA, File(directory, name).absolutePath)

@@ -31,7 +31,7 @@ internal fun openDownloadedUpdate(context: Context, file: File): String? {
     val intent = Intent(Intent.ACTION_VIEW)
         .setDataAndType(uri, AndroidUpdateDownloadManager.ApkMimeType)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    intent.clipData = ClipData.newUri(context.contentResolver, "Hoshi Reader update", uri)
+    intent.clipData = ClipData.newUri(context.contentResolver, "Akari Plus update", uri)
     return try {
         context.startActivity(intent)
         null

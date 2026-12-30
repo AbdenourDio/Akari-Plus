@@ -89,6 +89,8 @@ import moe.antimony.hoshi.features.settings.SettingsMenuRow
 import moe.antimony.hoshi.features.settings.SettingsActionRow
 import moe.antimony.hoshi.features.settings.SettingsCopyRow
 import moe.antimony.hoshi.features.settings.SettingsNavigationIcon
+import moe.antimony.hoshi.ui.HoshiButton
+import moe.antimony.hoshi.ui.HoshiEmptyState
 import moe.antimony.hoshi.ui.HoshiLinearProgressIndicator
 import moe.antimony.hoshi.features.settings.SettingsNavigationRow
 
@@ -435,6 +437,7 @@ internal fun SyncSettingsView(
         modifier = modifier,
     ) { innerPadding, (currentSettings, currentReaderSettings, currentSasayakiSettings) ->
         val currentAuthStatus = requireNotNull(authStatus)
+        val offerConnection = offersSyncConnection(currentSettings, currentAuthStatus)
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -442,6 +445,24 @@ internal fun SyncSettingsView(
             verticalArrangement = Arrangement.spacedBy(SettingsGroupSpacing),
             contentPadding = SettingsPagePadding,
         ) {
+            if (offerConnection) item {
+                HoshiEmptyState(
+                    title = stringResource(R.string.settings_sync_card_title),
+                    message = stringResource(R.string.settings_sync_card_message),
+                ) {
+                    HoshiButton(
+                        enabled = !isAuthorizing,
+                        onClick = {
+                            launchOperation(UiText.Resource(R.string.display_settings_save_failed)) {
+                                if (!currentSettings.enabled) repository.update { it.copy(enabled = true) }
+                                if (!currentAuthStatus.isLinked) connectGoogleDrive()
+                            }
+                        },
+                    ) {
+                        Text(stringResource(if (currentAuthStatus.isLinked) R.string.action_enable else R.string.sync_connect_google_drive))
+                    }
+                }
+            }
             item {
                 SettingsSection(footer = stringResource(R.string.sync_hoshi_description)) {
                     SettingsSwitchRow(
@@ -501,7 +522,7 @@ internal fun SyncSettingsView(
                 }
             }
             item {
-                SyncConnectionGroup(
+                if (!offerConnection) SyncConnectionGroup(
                     authStatus = currentAuthStatus,
                     choiceNeeded = currentSettings.provider == SyncProvider.Gdrive && hoshiState.attachPending,
                     showClearCache = screenState.showClearCacheAction,
@@ -654,6 +675,11 @@ internal fun SyncSettingsView(
         }
     }
 }
+
+/** Sync is off or has no account yet, so the page leads with what connecting does. */
+internal fun offersSyncConnection(settings: SyncSettings, authStatus: DriveAuthStatus): Boolean =
+    settings.provider == SyncProvider.Gdrive &&
+        (!settings.enabled || authStatus == DriveAuthStatus.NotConnected)
 
 @Composable
 internal fun SyncConnectionGroup(

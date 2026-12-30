@@ -32,7 +32,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import moe.antimony.hoshi.R
-import moe.antimony.hoshi.ui.theme.hoshiContainerBorder
+import moe.antimony.hoshi.ui.theme.hoshiCardBorder
 import moe.antimony.hoshi.ui.theme.hoshiSurfaces
 
 @Composable
@@ -106,7 +106,7 @@ private fun HistoryMetricRow(first: HistoryMetricValue, second: HistoryMetricVal
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 shape = MaterialTheme.shapes.large,
                 color = hoshiSurfaces.group,
-                border = hoshiContainerBorder(),
+                border = hoshiCardBorder(),
             ) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

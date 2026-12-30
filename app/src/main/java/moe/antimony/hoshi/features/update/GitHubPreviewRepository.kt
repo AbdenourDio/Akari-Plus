@@ -4,6 +4,7 @@ import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
+import moe.antimony.hoshi.AppRepository
 import java.time.Instant
 import javax.inject.Inject
 
@@ -79,7 +80,7 @@ internal class GitHubPreviewRepository internal constructor(
     }
 
     companion object {
-        private const val Api = "https://api.github.com/repos/HuangAntimony/Hoshi-Reader-Android"
+        private const val Api = "https://api.github.com/repos/$AppRepository"
         private const val Marker = "<!-- hoshi-apk-preview -->"
         private val Tag = Regex("apk-preview-([0-9a-f]{7})-[0-9]+-[0-9]+")
         private val Sha = Regex("[0-9a-f]{40}")

@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import moe.antimony.hoshi.R
 import moe.antimony.hoshi.ui.theme.LocalHoshiEInkMode
+import moe.antimony.hoshi.ui.theme.hoshiAccent
 import moe.antimony.hoshi.ui.theme.hoshiContainerBorder
 import moe.antimony.hoshi.ui.theme.hoshiContainerOutline
 import moe.antimony.hoshi.ui.theme.hoshiSurfaces
@@ -84,7 +85,7 @@ internal fun HoshiSaveButton(
         colors = if (destructive) ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.error,
             contentColor = MaterialTheme.colorScheme.onError,
-        ) else ButtonDefaults.buttonColors(),
+        ) else hoshiButtonColors(),
     ) { Text(label) }
 }
 
@@ -191,12 +192,18 @@ internal fun HoshiRemovalDialog(
 }
 
 @Composable
+internal fun hoshiButtonColors(): ButtonColors = ButtonDefaults.buttonColors(
+    containerColor = hoshiAccent.fill,
+    contentColor = hoshiAccent.onFill,
+)
+
+@Composable
 fun HoshiButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    shape: Shape = ButtonDefaults.shape,
-    colors: ButtonColors = ButtonDefaults.buttonColors(),
+    shape: Shape = MaterialTheme.shapes.medium,
+    colors: ButtonColors = hoshiButtonColors(),
     elevation: ButtonElevation? = ButtonDefaults.buttonElevation(),
     border: BorderStroke? = hoshiContainerBorder(),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,

@@ -1,17 +1,24 @@
 # Changelog
 
-What's new and fixed in Hoshi Reader Android.
+What's new and fixed in Akari Plus. Version notes up to v1.6.0 come from Hoshi Reader Android, the project it is built on.
 Release notes for v1.4.0 and earlier are in [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md).
 
 ## [Unreleased]
 
 ### Added
 
-- Tap the new AI button on a dictionary entry to have Google Gemini explain what the word means in its sentence, with your own Gemini API key, model and explanation language set in Settings → Advanced → AI Explanations.
+- Tap the new AI button on a dictionary entry to have Google Gemini explain what the word means in its sentence, with your own Gemini API key, model and explanation language set in Settings → AI Explanations.
+- A welcome screen on a new install helps you download starter dictionaries or bring back a library synced with Google Drive.
+- Continue your latest book from a card at the top of **Library**, and watch its cover open into the reader.
 
 ### Changed
 
-- The app is now Hoshi+ (`io.github.abdenourdio.reader`), installs alongside the original Hoshi Reader, and no longer checks the original project's releases automatically; upstream releases are merged into Hoshi+ instead.
+- The app is now Akari Plus (`io.github.abdenourdio.reader`) with a new gold star icon, installs alongside the original Hoshi Reader, and offers updates from its own GitHub releases.
+- New night and day colors with a gold accent across the app, the reader and dictionary popups; choose wallpaper or custom colors in **Display** if you prefer them.
+- The Light and Dark reader pages use warmer paper and ink tones.
+- **Library** shows three books per row on phones, and adding books opens a sheet that explains each choice.
+- **Settings** groups its pages by reading, lookup and app, with sync at the top.
+- Empty **Library**, **Dictionary**, **Progress** and sync pages explain what to do next.
 
 ## [v1.6.0] - 2026-12-21
 

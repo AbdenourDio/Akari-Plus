@@ -133,7 +133,7 @@ ruby > rt, ruby > rp {
     user-select: none;
 }
 html:not([data-hoshi-reader-eink-mode="true"]) ::highlight(hoshi-selection) {
-    background-color: rgba(160, 160, 160, 0.4) !important;
+    background-color: rgba(242, 193, 78, 0.42) !important;
     color: inherit;
 }
 html[data-hoshi-reader-eink-mode="true"] ::highlight(hoshi-selection) {

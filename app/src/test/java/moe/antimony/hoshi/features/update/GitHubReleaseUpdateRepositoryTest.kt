@@ -215,7 +215,7 @@ class GitHubReleaseUpdateRepositoryTest {
             assertEquals("v1.4.0", repository.latestRelease().tagName)
             val request = server.takeRequest()
             assertEquals("application/vnd.github+json", request.getHeader("Accept"))
-            assertEquals("Hoshi-Reader-Android", request.getHeader("User-Agent"))
+            assertEquals("Akari-Plus-Android", request.getHeader("User-Agent"))
         }
     }
 
@@ -225,12 +225,12 @@ class GitHubReleaseUpdateRepositoryTest {
             """
             {
               "tag_name": "v0.3.5",
-              "html_url": "https://github.com/HuangAntimony/Hoshi-Reader-Android/releases/tag/v0.3.5",
+              "html_url": "https://github.com/AbdenourDio/E-Reader/releases/tag/v0.3.5",
               "assets": [
                 {
-                  "name": "Hoshi-Reader-v0.3.5-arm64-v8a.apk",
+                  "name": "Akari-Plus-v0.3.5-arm64-v8a.apk",
                   "digest": "sha256:7977f9e95adec03fce35ef0640fdd2fe662c6521d625dc12242df5b66fb2254b",
-                  "browser_download_url": "https://example.com/Hoshi-Reader-v0.3.5-arm64-v8a.apk"
+                  "browser_download_url": "https://example.com/Akari-Plus-v0.3.5-arm64-v8a.apk"
                 },
                 {
                   "name": "LICENSE",
@@ -245,8 +245,8 @@ class GitHubReleaseUpdateRepositoryTest {
 
         requireNotNull(update)
         assertEquals("0.3.5", update.versionName)
-        assertEquals("Hoshi-Reader-v0.3.5-arm64-v8a.apk", update.assetName)
-        assertEquals("https://example.com/Hoshi-Reader-v0.3.5-arm64-v8a.apk", update.downloadUrl)
+        assertEquals("Akari-Plus-v0.3.5-arm64-v8a.apk", update.assetName)
+        assertEquals("https://example.com/Akari-Plus-v0.3.5-arm64-v8a.apk", update.downloadUrl)
         assertEquals("7977f9e95adec03fce35ef0640fdd2fe662c6521d625dc12242df5b66fb2254b", update.sha256)
     }
 
@@ -254,14 +254,14 @@ class GitHubReleaseUpdateRepositoryTest {
     fun fallsBackToMirroredLatestReleaseAndPrefersMirroredDownloads() = runBlocking {
         val client = FakeGitHubHttpClient(
             responses = mapOf(
-                "https://ghproxy.vip/https://api.github.com/repos/HuangAntimony/Hoshi-Reader-Android/releases/latest" to """
+                "https://ghproxy.vip/https://api.github.com/repos/AbdenourDio/E-Reader/releases/latest" to """
                     {
                       "tag_name": "v0.3.5",
-                      "html_url": "https://github.com/HuangAntimony/Hoshi-Reader-Android/releases/tag/v0.3.5",
+                      "html_url": "https://github.com/AbdenourDio/E-Reader/releases/tag/v0.3.5",
                       "assets": [
                         {
-                          "name": "Hoshi-Reader-v0.3.5-arm64-v8a.apk",
-                          "browser_download_url": "https://github.com/HuangAntimony/Hoshi-Reader-Android/releases/download/v0.3.5/Hoshi-Reader-v0.3.5-arm64-v8a.apk"
+                          "name": "Akari-Plus-v0.3.5-arm64-v8a.apk",
+                          "browser_download_url": "https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk"
                         }
                       ]
                     }
@@ -278,15 +278,15 @@ class GitHubReleaseUpdateRepositoryTest {
         assertEquals(
             listOf(
                 GitHubReleaseUpdateRepository.LatestReleaseUrl,
-                "https://ghproxy.vip/https://api.github.com/repos/HuangAntimony/Hoshi-Reader-Android/releases/latest",
+                "https://ghproxy.vip/https://api.github.com/repos/AbdenourDio/E-Reader/releases/latest",
             ),
             client.requestedUrls.take(2),
         )
         assertEquals(
-            "https://gh-proxy.com/https://github.com/HuangAntimony/Hoshi-Reader-Android/releases/download/v0.3.5/Hoshi-Reader-v0.3.5-arm64-v8a.apk",
+            "https://gh-proxy.com/https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk",
             update.downloadUrl,
         )
-        assertTrue(update.fallbackDownloadUrls.contains("https://github.com/HuangAntimony/Hoshi-Reader-Android/releases/download/v0.3.5/Hoshi-Reader-v0.3.5-arm64-v8a.apk"))
+        assertTrue(update.fallbackDownloadUrls.contains("https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk"))
     }
 
     @Test
@@ -296,11 +296,11 @@ class GitHubReleaseUpdateRepositoryTest {
                 GitHubReleaseUpdateRepository.LatestReleaseUrl to """
                     {
                       "tag_name": "v0.3.5",
-                      "html_url": "https://github.com/HuangAntimony/Hoshi-Reader-Android/releases/tag/v0.3.5",
+                      "html_url": "https://github.com/AbdenourDio/E-Reader/releases/tag/v0.3.5",
                       "assets": [
                         {
-                          "name": "Hoshi-Reader-v0.3.5-arm64-v8a.apk",
-                          "browser_download_url": "https://github.com/HuangAntimony/Hoshi-Reader-Android/releases/download/v0.3.5/Hoshi-Reader-v0.3.5-arm64-v8a.apk"
+                          "name": "Akari-Plus-v0.3.5-arm64-v8a.apk",
+                          "browser_download_url": "https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk"
                         }
                       ]
                     }
@@ -313,10 +313,10 @@ class GitHubReleaseUpdateRepositoryTest {
 
         requireNotNull(update)
         assertEquals(
-            "https://github.com/HuangAntimony/Hoshi-Reader-Android/releases/download/v0.3.5/Hoshi-Reader-v0.3.5-arm64-v8a.apk",
+            "https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk",
             update.downloadUrl,
         )
-        assertTrue(update.fallbackDownloadUrls.contains("https://gh-proxy.com/https://github.com/HuangAntimony/Hoshi-Reader-Android/releases/download/v0.3.5/Hoshi-Reader-v0.3.5-arm64-v8a.apk"))
+        assertTrue(update.fallbackDownloadUrls.contains("https://gh-proxy.com/https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk"))
     }
 
     @Test
@@ -324,22 +324,22 @@ class GitHubReleaseUpdateRepositoryTest {
         val update = AvailableUpdate(
             versionName = "0.3.5",
             releaseUrl = "https://example.com/releases/tag/v0.3.5",
-            assetName = "Hoshi-Reader-v0.3.5-arm64-v8a.apk",
-            downloadUrl = "https://github.com/HuangAntimony/Hoshi-Reader-Android/releases/download/v0.3.5/Hoshi-Reader-v0.3.5-arm64-v8a.apk",
+            assetName = "Akari-Plus-v0.3.5-arm64-v8a.apk",
+            downloadUrl = "https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk",
             fallbackDownloadUrls = listOf(
-                "https://gh-proxy.com/https://github.com/HuangAntimony/Hoshi-Reader-Android/releases/download/v0.3.5/Hoshi-Reader-v0.3.5-arm64-v8a.apk",
-                "https://gh.llkk.cc/https://github.com/HuangAntimony/Hoshi-Reader-Android/releases/download/v0.3.5/Hoshi-Reader-v0.3.5-arm64-v8a.apk",
+                "https://gh-proxy.com/https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk",
+                "https://gh.llkk.cc/https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk",
             ),
             sha256 = null,
         )
 
         assertEquals(update.downloadUrl, update.downloadUrlAfterFailed(null))
         assertEquals(
-            "https://gh-proxy.com/https://github.com/HuangAntimony/Hoshi-Reader-Android/releases/download/v0.3.5/Hoshi-Reader-v0.3.5-arm64-v8a.apk",
+            "https://gh-proxy.com/https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk",
             update.downloadUrlAfterFailed(update.downloadUrl),
         )
         assertEquals(
-            "https://gh.llkk.cc/https://github.com/HuangAntimony/Hoshi-Reader-Android/releases/download/v0.3.5/Hoshi-Reader-v0.3.5-arm64-v8a.apk",
+            "https://gh.llkk.cc/https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk",
             update.downloadUrlAfterFailed(update.fallbackDownloadUrls.first()),
         )
     }
@@ -354,8 +354,8 @@ class GitHubReleaseUpdateRepositoryTest {
         )
 
         requireNotNull(update)
-        assertEquals("Hoshi-Reader-v0.3.5-arm64-v8a.apk", update.assetName)
-        assertEquals("https://example.com/Hoshi-Reader-v0.3.5-arm64-v8a.apk", update.downloadUrl)
+        assertEquals("Akari-Plus-v0.3.5-arm64-v8a.apk", update.assetName)
+        assertEquals("https://example.com/Akari-Plus-v0.3.5-arm64-v8a.apk", update.downloadUrl)
     }
 
     @Test
@@ -368,7 +368,7 @@ class GitHubReleaseUpdateRepositoryTest {
         )
 
         requireNotNull(update)
-        assertEquals("Hoshi-Reader-v0.3.5-armeabi-v7a.apk", update.assetName)
+        assertEquals("Akari-Plus-v0.3.5-armeabi-v7a.apk", update.assetName)
     }
 
     @Test
@@ -390,7 +390,7 @@ class GitHubReleaseUpdateRepositoryTest {
         val arm = release.assets.single { it.name.endsWith("-arm64-v8a.apk") }
         assertEquals(null, release.copy(tagName = "latest").availableUpdateOrNull("0.3.4", abi))
         assertEquals(null, release.copy(assets = listOf(arm, arm)).availableUpdateOrNull("0.3.4", abi))
-        for (name in listOf("Hoshi-Reader-v0.3.5.apk", "Hoshi-Reader-v0.3.5-armeabi-v7a.apk", "other.apk")) {
+        for (name in listOf("Akari-Plus-v0.3.5.apk", "Akari-Plus-v0.3.5-armeabi-v7a.apk", "other.apk")) {
             val single = release.copy(assets = listOf(arm.copy(name = name)))
             assertEquals(null, single.availableUpdateOrNull("0.3.4", abi))
         }
@@ -409,13 +409,13 @@ class GitHubReleaseUpdateRepositoryTest {
             htmlUrl = "https://example.com/releases/tag/v0.3.5",
             assets = listOf(
                 GitHubReleaseAsset(
-                    name = "Hoshi-Reader-v0.3.5-arm64-v8a.apk",
-                    browserDownloadUrl = "https://example.com/Hoshi-Reader-v0.3.5-arm64-v8a.apk",
+                    name = "Akari-Plus-v0.3.5-arm64-v8a.apk",
+                    browserDownloadUrl = "https://example.com/Akari-Plus-v0.3.5-arm64-v8a.apk",
                     digest = null,
                 ),
                 GitHubReleaseAsset(
-                    name = "Hoshi-Reader-v0.3.5-armeabi-v7a.apk",
-                    browserDownloadUrl = "https://example.com/Hoshi-Reader-v0.3.5-armeabi-v7a.apk",
+                    name = "Akari-Plus-v0.3.5-armeabi-v7a.apk",
+                    browserDownloadUrl = "https://example.com/Akari-Plus-v0.3.5-armeabi-v7a.apk",
                     digest = null,
                 ),
                 GitHubReleaseAsset(

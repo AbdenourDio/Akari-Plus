@@ -63,6 +63,11 @@ internal fun hoshiScrimColor(): Color =
 fun hoshiContainerBorder(): BorderStroke? =
     if (LocalHoshiEInkMode.current) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null
 
+/** Cards keep a quiet hairline everywhere, and the stronger outline on E-ink. */
+@Composable
+fun hoshiCardBorder(): BorderStroke =
+    hoshiContainerBorder() ?: BorderStroke(1.dp, hoshiSurfaces.divider)
+
 @Composable
 fun Modifier.hoshiContainerOutline(shape: Shape): Modifier =
     hoshiContainerBorder()?.let { border(it, shape) } ?: this

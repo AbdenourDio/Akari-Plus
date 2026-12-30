@@ -1,13 +1,13 @@
 package moe.antimony.hoshi.features.bookshelf
 
+import moe.antimony.hoshi.features.settings.HoshiIconTile
+import moe.antimony.hoshi.ui.theme.hoshiSurfaces
 import androidx.annotation.StringRes
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -69,7 +69,6 @@ import moe.antimony.hoshi.ui.HoshiChoiceButtonGroup
 import moe.antimony.hoshi.ui.AddFabSize
 import moe.antimony.hoshi.ui.FabScrollState
 import moe.antimony.hoshi.ui.HoshiAddFabVisibility
-import moe.antimony.hoshi.ui.HoshiFabMenuItem
 import moe.antimony.hoshi.ui.HoshiFabMenuToggle
 import moe.antimony.hoshi.ui.HoshiVerticalMenu
 import moe.antimony.hoshi.ui.HoshiModalBottomSheet
@@ -139,53 +138,50 @@ internal fun BookshelfAddMenu(
         onExpandedChange(false)
         action()
     }
-    if (inRail) {
-        if (expanded) HoshiModalBottomSheet(onDismissRequest = { onExpandedChange(false) }) {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Text(stringResource(R.string.bookshelf_add_to_library), style = MaterialTheme.typography.titleLarge)
-                SettingsGroup {
-                    SettingsActionRow(stringResource(R.string.bookshelf_import_files), leadingContent = {
-                        Icon(Icons.Rounded.FileOpen, null)
-                    }) { choose(onImportFiles) }
-                    SettingsActionRow(stringResource(R.string.bookshelf_import_folder), leadingContent = {
-                        Icon(Icons.Rounded.FolderOpen, null)
-                    }) { choose(onImportFolder) }
-                    if (onCreateShelf != null) {
-                        SettingsActionRow(stringResource(R.string.bookshelf_new_shelf), leadingContent = {
-                            Icon(Icons.Rounded.CreateNewFolder, null)
-                        }) { choose(onCreateShelf) }
-                    }
+    if (expanded) HoshiModalBottomSheet(onDismissRequest = { onExpandedChange(false) }) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(stringResource(R.string.bookshelf_add_to_library), style = MaterialTheme.typography.headlineSmall)
+            SettingsGroup {
+                SettingsActionRow(
+                    stringResource(R.string.bookshelf_import_files),
+                    color = hoshiSurfaces.content,
+                    leadingContent = { HoshiIconTile(Icons.Rounded.FileOpen, accent = true) },
+                    supportingContent = { Text(stringResource(R.string.bookshelf_import_files_hint)) },
+                ) { choose(onImportFiles) }
+                SettingsActionRow(
+                    stringResource(R.string.bookshelf_import_folder),
+                    color = hoshiSurfaces.content,
+                    leadingContent = { HoshiIconTile(Icons.Rounded.FolderOpen) },
+                    supportingContent = { Text(stringResource(R.string.bookshelf_import_folder_hint)) },
+                ) { choose(onImportFolder) }
+                if (onCreateShelf != null) {
+                    SettingsActionRow(
+                        stringResource(R.string.bookshelf_new_shelf),
+                        color = hoshiSurfaces.content,
+                        leadingContent = { HoshiIconTile(Icons.Rounded.CreateNewFolder) },
+                    ) { choose(onCreateShelf) }
                 }
             }
         }
-        return
     }
+    if (inRail) return
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
-        if (expanded) {
-            Spacer(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { onExpandedChange(false) } })
-        }
         FloatingActionButtonMenu(
-            expanded = expanded,
+            expanded = false,
             button = {
                 HoshiAddFabVisibility(visible) {
                     HoshiFabMenuToggle(
-                        expanded, R.string.bookshelf_add_to_library, Icons.Rounded.Add,
+                        false, R.string.bookshelf_add_to_library, Icons.Rounded.Add,
                         medium = true,
                     ) {
                         if (visible) onExpandedChange(!expanded)
                     }
                 }
             },
-        ) {
-            HoshiFabMenuItem(R.string.bookshelf_import_files, Icons.Rounded.FileOpen, expanded) { choose(onImportFiles) }
-            HoshiFabMenuItem(R.string.bookshelf_import_folder, Icons.Rounded.FolderOpen, expanded) { choose(onImportFolder) }
-            if (onCreateShelf != null) {
-                HoshiFabMenuItem(R.string.bookshelf_new_shelf, Icons.Rounded.CreateNewFolder, expanded) { choose(onCreateShelf) }
-            }
-        }
+        ) {}
     }
 }
 

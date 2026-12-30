@@ -71,12 +71,15 @@ class AppDisplaySettingsRepository(
             val current = dataStore.data.first().readSettings()
             if (current != null && current.migrationVersion >= CurrentMigrationVersion) return
 
-            val migrated = migrate(migrationSource?.loadMigrationPayload())
+            // Version 1 only lacked the app palette, so everything the user chose there is kept.
+            val migrated = current?.takeIf { it.migrationVersion == 1 }?.withAppPalette()
+                ?: migrate(migrationSource?.loadMigrationPayload())
             dataStore.edit { preferences ->
                 val latest = preferences.readSettings()
                 if (latest == null || latest.migrationVersion < CurrentMigrationVersion) {
+                    val upgraded = latest?.takeIf { it.migrationVersion == 1 }?.withAppPalette() ?: migrated
                     preferences[KEY_SETTINGS] = json.encodeToString(
-                        migrated.copy(migrationVersion = CurrentMigrationVersion).normalized(),
+                        upgraded.copy(migrationVersion = CurrentMigrationVersion).normalized(),
                     )
                 }
             }
@@ -113,6 +116,10 @@ class AppDisplaySettingsRepository(
     private fun Preferences.readSettings(): AppDisplaySettings? = this[KEY_SETTINGS]?.let { encoded ->
         json.decodeFromString(AppDisplaySettings.serializer(), encoded)
     }
+
+    /** Wallpaper colors were the old default, so only an accent the user picked stays. */
+    private fun AppDisplaySettings.withAppPalette(): AppDisplaySettings =
+        if (accentSource == DisplayAccentSource.System) copy(accentSource = DisplayAccentSource.Hoshi) else this
 
     private fun migrate(payload: AppDisplayMigrationPayload?): AppDisplaySettings =
         payload?.activeSettings?.let(::migrateLegacy) ?: defaultSettings()
@@ -157,7 +164,7 @@ class AppDisplaySettingsRepository(
 
     companion object {
         const val DataStoreName = "app-display-settings"
-        const val CurrentMigrationVersion = 1
+        const val CurrentMigrationVersion = 2
 
         private val KEY_SETTINGS = stringPreferencesKey("settings")
         private val json = Json {

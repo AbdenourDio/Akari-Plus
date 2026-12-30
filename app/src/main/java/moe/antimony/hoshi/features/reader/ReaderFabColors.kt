@@ -16,6 +16,8 @@ import moe.antimony.hoshi.ui.theme.LocalSystemDarkTheme
 private data class FabTones(val container: Color, val close: Color, val onClose: Color)
 
 private val builtInTones = mapOf(
+    (Color(0xFFFBF8F1) to Color(0xFF1E1B16)) to FabTones(Color(0xFFF2E9D3), Color(0xFF7A5200), Color(0xFFFBF8F1)),
+    (Color(0xFF111318) to Color(0xFFE3DFD3)) to FabTones(Color(0xFF242932), Color(0xFFF2C14E), Color(0xFF1B1406)),
     (Color.White to Color.Black) to FabTones(Color(0xFFF1F1F1), Color(0xFF565656), Color(0xFFF8F8F8)),
     (Color.Black to Color.White) to FabTones(Color(0xFF292929), Color(0xFFBCBCBC), Color(0xFF1B1B1B)),
     (Color(0xFFF2E2C9) to Color(0xFF332A1B)) to FabTones(Color(0xFFF8F0E2), Color(0xFF655541), Color(0xFFF8F0E2)),

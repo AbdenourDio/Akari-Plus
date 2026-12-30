@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
 import java.time.Instant
@@ -47,6 +48,7 @@ import moe.antimony.hoshi.ui.ErrorDetailsText
 import moe.antimony.hoshi.ui.HoshiAlertDialog
 import moe.antimony.hoshi.ui.UiText
 import moe.antimony.hoshi.ui.asString
+import moe.antimony.hoshi.ui.theme.HoshiBookFont
 
 internal fun groupLookupHistory(entries: List<LookupHistoryEntry>, zone: ZoneId): Map<LocalDate?, List<LookupHistoryEntry>> =
     entries.groupBy { entry -> entry.timestampMillis?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() } }
@@ -99,8 +101,7 @@ internal fun DictionaryLookupHistoryContent(
             ) {
                 Text(
                     stringResource(R.string.dictionary_history_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.titleLarge,
                 )
                 if (historyState.entries.isNotEmpty()) {
                     TextButton(onClick = { confirmClear = true }) { Text(stringResource(R.string.action_clear)) }
@@ -137,7 +138,7 @@ internal fun DictionaryLookupHistoryContent(
                     Text(
                         entry.text,
                         modifier = Modifier.weight(1f).padding(vertical = 12.dp),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = HoshiBookFont, fontSize = 19.sp),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,

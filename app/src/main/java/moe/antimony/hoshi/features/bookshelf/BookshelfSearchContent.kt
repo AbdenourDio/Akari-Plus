@@ -45,6 +45,7 @@ import moe.antimony.hoshi.navigation.MainTabHeadingBar
 import moe.antimony.hoshi.ui.HoshiSearchHeader
 import moe.antimony.hoshi.ui.HoshiSearchInput
 import moe.antimony.hoshi.ui.HoshiVerticalMenu
+import moe.antimony.hoshi.ui.HoshiWordmark
 import moe.antimony.hoshi.ui.theme.hoshiSurfaces
 
 internal const val BookshelfSearchListTag = "bookshelf-search-results"
@@ -77,6 +78,8 @@ internal fun BookshelfHomeBar(
                     }
                 },
                 actions = actions,
+                // The large title names the tab; the resting bar carries the app's star.
+                heading = { HoshiWordmark() },
             )
         } else {
             val focus = remember { FocusRequester() }

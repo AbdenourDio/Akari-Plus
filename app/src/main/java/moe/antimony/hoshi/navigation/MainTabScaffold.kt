@@ -83,8 +83,8 @@ internal fun MainTabHeadingBar(
     scroll: TopAppBarScrollBehavior?,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
+    heading: @Composable () -> Unit = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
 ) {
-    val heading: @Composable () -> Unit = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     val colors = TopAppBarDefaults.topAppBarColors(containerColor = hoshiSurfaces.page)
     if (scroll == null) {
         CenterAlignedTopAppBar(title = heading, navigationIcon = navigationIcon, actions = actions, colors = colors)

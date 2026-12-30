@@ -12,7 +12,6 @@ import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -35,28 +34,6 @@ private object HoshiInkMotion : MotionScheme {
     override fun <T> slowEffectsSpec() = snap<T>()
 }
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
-)
-
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
-)
-
 val LocalHoshiEInkMode = staticCompositionLocalOf { false }
 val LocalHoshiDarkTheme = staticCompositionLocalOf { false }
 
@@ -70,8 +47,8 @@ internal fun hoshiColorScheme(
     val source = when {
         accentSeed != null -> hoshiSeedColorScheme(accentSeed, darkTheme)
         systemColorScheme != null -> systemColorScheme
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+        // The app palette already defines every surface.
+        else -> return if (darkTheme) NightLibraryColors else DayLibraryColors
     }
     return source.withHoshiSurfaceColors(darkTheme)
 }
@@ -155,8 +132,8 @@ fun HoshiReaderTheme(
     systemDarkTheme: Boolean = isSystemInDarkTheme(),
     eInkMode: Boolean = false,
     useDarkSystemBarIcons: Boolean = !darkTheme,
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    // Wallpaper colors are an opt-in accent on Android 12+; the app has its own palette.
+    dynamicColor: Boolean = false,
     accentSeed: Long? = null,
     content: @Composable () -> Unit
 ) {
@@ -186,6 +163,7 @@ fun HoshiReaderTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             motionScheme = if (eInkMode) HoshiInkMotion else MotionScheme.expressive(),
+            shapes = HoshiShapes,
             typography = Typography,
             content = content
         )

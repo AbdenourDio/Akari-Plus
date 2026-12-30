@@ -816,7 +816,7 @@ class ReaderChromeTest {
     @Test
     fun usesThemeMatchedChromeColors() {
         assertEquals(0xFAF8F0E2L, readerChromeColors(ReaderSettings(theme = ReaderTheme.Sepia), systemDark = true).buttonContainer)
-        assertEquals(0xE6141414L, readerChromeColors(ReaderSettings(theme = ReaderTheme.Dark), systemDark = false).buttonContainer)
+        assertEquals(0xE6161A21L, readerChromeColors(ReaderSettings(theme = ReaderTheme.Dark), systemDark = false).buttonContainer)
     }
 
     @Test
@@ -838,16 +838,16 @@ class ReaderChromeTest {
     fun systemThemeChromeFollowsSystemDarkMode() {
         val settings = ReaderSettings(theme = ReaderTheme.System)
 
-        assertEquals(0xE6141414L, readerChromeColors(settings, systemDark = true).buttonContainer)
-        assertEquals(0xFAFCFCFCL, readerChromeColors(settings, systemDark = false).buttonContainer)
+        assertEquals(0xE6161A21L, readerChromeColors(settings, systemDark = true).buttonContainer)
+        assertEquals(0xFAFFFFFFL, readerChromeColors(settings, systemDark = false).buttonContainer)
     }
 
     @Test
     fun lightReaderMenuUsesVisibleOutlineAgainstWhiteReaderBackground() {
         val colors = readerChromeColors(ReaderSettings(theme = ReaderTheme.Light), systemDark = false)
 
-        assertEquals(0xE6FFFFFFL, colors.menuBorder)
-        assertEquals(0xE6FFFFFFL, colors.buttonBorder)
+        assertEquals(0xFFDFDDD6L, colors.menuBorder)
+        assertEquals(0xFFDFDDD6L, colors.buttonBorder)
     }
 
     @Test
@@ -855,7 +855,7 @@ class ReaderChromeTest {
         val settings = ReaderSettings(theme = ReaderTheme.System, systemLightSepia = true)
 
         assertEquals(0xFAF8F0E2L, readerChromeColors(settings, systemDark = false).buttonContainer)
-        assertEquals(0xE6141414L, readerChromeColors(settings, systemDark = true).buttonContainer)
+        assertEquals(0xE6161A21L, readerChromeColors(settings, systemDark = true).buttonContainer)
     }
 
     @Test
@@ -869,7 +869,7 @@ class ReaderChromeTest {
             systemDark = true,
         )
 
-        assertEquals(0xFAFCFCFCL, colors.buttonContainer)
+        assertEquals(0xFAFFFFFFL, colors.buttonContainer)
         assertEquals(0xFF778899L, colors.infoText)
     }
 
@@ -879,9 +879,9 @@ class ReaderChromeTest {
         val sepia = readerChromeColors(ReaderSettings(theme = ReaderTheme.Sepia), systemDark = false)
         val dark = readerChromeColors(ReaderSettings(theme = ReaderTheme.Dark), systemDark = false)
 
-        assertEquals(0xFAFCFCFCL, light.buttonContainer)
-        assertEquals(0xFAFCFCFCL, light.menuContainer)
-        assertEquals(0xE6FFFFFFL, light.buttonBorder)
+        assertEquals(0xFAFFFFFFL, light.buttonContainer)
+        assertEquals(0xFAFFFFFFL, light.menuContainer)
+        assertEquals(0xFFDFDDD6L, light.buttonBorder)
         assertEquals(0x00000000L, light.buttonOutline)
         assertEquals(light.buttonBorder, light.menuBorder)
         assertEquals(light.buttonOutline, light.bubbleOutline)
@@ -905,9 +905,9 @@ class ReaderChromeTest {
         assertEquals(1, sepia.bubbleShadowElevationDp)
         assertEquals(0x25000000L, sepia.bubbleShadowColor)
         assertEquals(0x00000000L, sepia.bubbleInnerShadowColor)
-        assertEquals(0xE6141414L, dark.buttonContainer)
-        assertEquals(0xE6141414L, dark.menuContainer)
-        assertEquals(0xFF484848L, dark.buttonBorder)
+        assertEquals(0xE6161A21L, dark.buttonContainer)
+        assertEquals(0xE6161A21L, dark.menuContainer)
+        assertEquals(0xFF2A303AL, dark.buttonBorder)
         assertEquals(0x00000000L, dark.buttonOutline)
         assertEquals(dark.buttonBorder, dark.menuBorder)
         assertEquals(dark.buttonOutline, dark.bubbleOutline)

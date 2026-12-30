@@ -469,21 +469,21 @@ fun readerChromeColors(settings: ReaderSettings, systemDark: Boolean): ReaderChr
             infoText = 0xCCF2E2C9,
         )
         resolvedSettings.usesDarkInterface(systemDark) -> ReaderChromeColors(
-            buttonContainer = 0xE6141414,
-            buttonBorder = 0xFF484848,
+            buttonContainer = 0xE6161A21,
+            buttonBorder = 0xFF2A303A,
             buttonOutline = 0x00000000,
             buttonShadowElevationDp = 1,
             buttonShadowColor = 0x25000000,
             buttonInnerShadowColor = 0x00000000,
-            buttonContent = 0xFFF4F4F4,
-            menuContainer = 0xE6141414,
-            menuContent = 0xFFF4F4F4,
-            menuBorder = 0xFF484848,
+            buttonContent = 0xFFECEDEF,
+            menuContainer = 0xE6161A21,
+            menuContent = 0xFFECEDEF,
+            menuBorder = 0xFF2A303A,
             bubbleOutline = 0x00000000,
             bubbleShadowElevationDp = 1,
             bubbleShadowColor = 0x25000000,
             bubbleInnerShadowColor = 0x00000000,
-            infoText = 0xCCFFFFFF,
+            infoText = 0xCCE3DFD3,
         )
         settings.usesSepiaLightContent(systemDark) -> ReaderChromeColors(
             buttonContainer = 0xFAF8F0E2,
@@ -503,21 +503,21 @@ fun readerChromeColors(settings: ReaderSettings, systemDark: Boolean): ReaderChr
             infoText = 0xB35C5448,
         )
         else -> ReaderChromeColors(
-            buttonContainer = 0xFAFCFCFC,
-            buttonBorder = 0xE6FFFFFF,
+            buttonContainer = 0xFAFFFFFF,
+            buttonBorder = 0xFFDFDDD6,
             buttonOutline = 0x00000000,
             buttonShadowElevationDp = 1,
             buttonShadowColor = 0x25000000,
             buttonInnerShadowColor = 0x00000000,
-            buttonContent = 0xFF111111,
-            menuContainer = 0xFAFCFCFC,
-            menuContent = 0xFF111111,
-            menuBorder = 0xE6FFFFFF,
+            buttonContent = 0xFF16181D,
+            menuContainer = 0xFAFFFFFF,
+            menuContent = 0xFF16181D,
+            menuBorder = 0xFFDFDDD6,
             bubbleOutline = 0x00000000,
             bubbleShadowElevationDp = 1,
             bubbleShadowColor = 0x25000000,
             bubbleInnerShadowColor = 0x00000000,
-            infoText = 0xB3111111,
+            infoText = 0xB31E1B16,
         )
     }
     return when {

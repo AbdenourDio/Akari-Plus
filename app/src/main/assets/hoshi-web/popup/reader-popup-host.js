@@ -595,7 +595,7 @@
         layer.replaceChildren();
         const color = rootHighlight.eInkMode
             ? (rootHighlight.darkMode ? '#fff' : '#000')
-            : (rootHighlight.darkMode ? 'rgba(255, 255, 255, 0.32)' : 'rgba(160, 160, 160, 0.32)');
+            : (rootHighlight.darkMode ? 'rgba(242, 193, 78, 0.34)' : 'rgba(242, 193, 78, 0.5)');
         const rects = rootHighlightBoxRects(
             rootHighlight.rects.filter(rect => rect && rect.width > 0 && rect.height > 0),
         );

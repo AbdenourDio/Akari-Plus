@@ -1,5 +1,5 @@
 <resources>
-    <string name="process_text_lookup_label">Hoshi Lookup</string>
+    <string name="process_text_lookup_label">Akari Plus Lookup</string>
     <string name="sort_ascending">Ascending</string>
     <string name="sort_descending">Descending</string>
     <string name="action_ok">OK</string>
@@ -44,14 +44,14 @@
     <string name="import_select_audiobook">Select a .mp3, .m4b, .m4a, or .opus audiobook file.</string>
     <string name="import_select_audio_database">Select a .db audio database file.</string>
     <string name="import_select_dictionary_archive">Select a .zip dictionary archive file.</string>
-    <string name="import_select_hoshi_backup">Select a .hoshi Hoshi backup file.</string>
+    <string name="import_select_hoshi_backup">Select a .hoshi backup file.</string>
     <string name="import_select_ttu_bookdata_backup">Select a .zip ッツ bookdata backup file.</string>
     <string name="import_select_font">Select a .ttf, .otf, .woff, or .woff2 font file.</string>
-    <string name="main_tab_books" comment="Main navigation tab label, intentionally matching the backup Books section.">Books</string>
+    <string name="main_tab_books" comment="Main navigation tab label, intentionally matching the backup Books section.">Library</string>
     <string name="main_tab_dictionary">Dictionary</string>
-    <string name="main_tab_statistics" comment="Main navigation tab label, intentionally matching statistics page titles.">Statistics</string>
+    <string name="main_tab_statistics" comment="Main navigation tab label, intentionally matching statistics page titles.">Progress</string>
     <string name="main_tab_settings" comment="Main navigation tab label, intentionally matching settings page titles.">Settings</string>
-    <string name="statistics_title" comment="Statistics page title, intentionally matching the main tab label.">Statistics</string>
+    <string name="statistics_title" comment="Statistics page title, intentionally matching the main tab label.">Progress</string>
     <string name="statistics_today" comment="Statistics dashboard section title, intentionally matching reader statistics today label.">Today</string>
     <string name="statistics_characters_read">Characters Read</string>
     <string name="statistics_average_speed">Reading Speed</string>
@@ -152,7 +152,7 @@
     <string name="bookshelf_move_earlier">Move earlier</string>
     <string name="bookshelf_move_later">Move later</string>
     <string name="bookshelf_order_reset">Restore library order</string>
-    <string name="bookshelf_order_reset_message">Books on “%1$s” will follow the library sort setting. If you use Hoshi Sync, the change also applies to your other devices.</string>
+    <string name="bookshelf_order_reset_message">Books on “%1$s” will follow the library sort setting. If sync is on, the change also applies to your other devices.</string>
     <string name="bookshelf_order_changed">This shelf changed. Try again with the updated order.</string>
     <string name="bookshelf_home_search">Search library</string>
     <string name="bookshelf_home_search_empty">No matching books or shelves.</string>
@@ -189,7 +189,7 @@
     <string name="bookshelf_cover_mode_show">Show</string>
     <string name="bookshelf_cover_mode_blur">Blur</string>
     <string name="bookshelf_cover_mode_hide">Hide</string>
-    <string name="bookshelf_import_epub">Import EPUB</string>
+    <string name="bookshelf_import_epub">Add books</string>
     <string name="bookshelf_sync" comment="Bookshelf sync action, intentionally matching the Statistics settings Sync heading.">Sync</string>
     <string name="bookshelf_move">Move</string>
     <string name="bookshelf_mark">Mark</string>
@@ -224,8 +224,8 @@
     <string name="bookshelf_create_shelf_failed">Failed to create the shelf. Try again.</string>
     <string name="bookshelf_shelf_name">Shelf name</string>
     <string name="bookshelf_add_shelf">Add shelf</string>
-    <string name="bookshelf_empty_title">No Books</string>
-    <string name="bookshelf_empty_message">Import an EPUB using the + button to start reading.</string>
+    <string name="bookshelf_empty_title">Your shelf is empty</string>
+    <string name="bookshelf_empty_message">Add EPUB books from this phone, or bring your library over from Google Drive.</string>
     <string name="bookshelf_read">Read</string>
     <plurals name="bookshelf_card_book_count">
         <item quantity="one">%1$d book</item>
@@ -370,7 +370,7 @@
         <item quantity="one">%d result</item>
         <item quantity="other">%d results</item>
     </plurals>
-    <string name="reader_image_clip_label">Hoshi reader image</string>
+    <string name="reader_image_clip_label">Akari Plus reader image</string>
     <string name="reader_image_copied">Image copied.</string>
     <string name="reader_image_saved">Saved to gallery.</string>
     <string name="reader_image_save_failed">Could not save image.</string>
@@ -409,7 +409,7 @@
     <string name="reader_appearance_text">Text</string>
     <string name="reader_appearance_layout">Layout</string>
     <string name="reader_appearance_display">Display</string>
-    <string name="reader_appearance_progress">Progress</string>
+    <string name="reader_appearance_progress" comment="Reader appearance tab for the position in the book; the shared English word with the Progress tab is intentional.">Progress</string>
     <string name="reader_appearance_popup">Popup</string>
     <string name="reader_appearance_theme_light">Light</string>
     <string name="reader_appearance_theme_dark">Dark</string>
@@ -508,9 +508,9 @@
     <string name="sync_clear_cache">Clear Google Drive cache</string>
     <string name="sync_cache_cleared">Google Drive cache cleared.</string>
     <string name="sync_clear_cache_title">Clear Google Drive cache?</string>
-    <string name="sync_clear_cache_confirmation">Hoshi will clear cached Google Drive folder IDs and remote cover thumbnails. Local books are not deleted.</string>
+    <string name="sync_clear_cache_confirmation">Akari Plus will clear cached Google Drive folder IDs and remote cover thumbnails. Local books are not deleted.</string>
     <string name="sync_sign_out_title">Sign out of Google Drive?</string>
-    <string name="sync_sign_out_confirmation">Hoshi will disconnect Google Drive and clear cached Drive folders. Local books are not deleted.</string>
+    <string name="sync_sign_out_confirmation">Akari Plus will disconnect Google Drive and clear cached Drive folders. Local books are not deleted.</string>
     <string name="sync_mode_auto" comment="Automatic synchronization mode.">Auto</string>
     <string name="sync_mode_manual">Manual</string>
     <string name="sync_google_drive" comment="Sync provider label, intentionally matching the bookshelf remote Google Drive section.">Google Drive</string>
@@ -529,15 +529,15 @@
         <item>Follow the ッツ Sync guide to create or open the shared Google Cloud project, publish the OAuth consent screen, and enable the Google Drive API.</item>
         <item>In that same project, open Google Auth Platform -&gt; Clients in the Google Cloud Console, click CREATE CLIENT, and select application type TVs and Limited Input devices.</item>
         <item>Copy the client ID and client secret from that TVs and Limited Input devices client and paste them here. Do not use the iOS bundle ID or a standard Android OAuth client for this flow.</item>
-        <item>Press Connect Google Drive, copy the code shown by Hoshi, open the verification URL, and enter the code.</item>
+        <item>Press Connect Google Drive, copy the code shown by Akari Plus, open the verification URL, and enter the code.</item>
         <item>If the verification URL is hard to use on this device, open the Google device page on another phone or computer and enter the same code.</item>
-        <item>Authorize the Google Account whose Drive contains the ッツ or Hoshi sync folder.</item>
+        <item>Authorize the Google Account whose Drive contains the ッツ sync folder.</item>
     </string-array>
     <string name="sync_google_drive_authorization_failed">Google Drive authorization failed.</string>
     <string name="sync_google_drive_authorization_expired">Google Drive authorization code expired.</string>
     <string name="sync_google_drive_open_link_prompt">Open this link on this device or another phone/computer:</string>
     <string name="sync_google_drive_open_code_format">Open %1$s on this device or another phone/computer and enter %2$s.</string>
-    <string name="sync_google_drive_transient_network_format">Hoshi cannot reach Google from this device right now. Keep this screen open, or open %1$s on another phone/computer and enter %2$s.</string>
+    <string name="sync_google_drive_transient_network_format">Akari Plus cannot reach Google from this device right now. Keep this screen open, or open %1$s on another phone/computer and enter %2$s.</string>
     <string name="sync_status">Status</string>
     <string name="sync_status_connected" comment="Sync connection state, intentionally matching AnkiConnect connection state.">Connected</string>
     <string name="sync_status_not_connected" comment="Sync connection state, intentionally matching AnkiConnect connection state.">Not connected</string>
@@ -545,7 +545,7 @@
     <string name="update_downloaded_title">Update Downloaded</string>
     <string name="update_downloaded_message_format" comment="Downloaded update prompt message, intentionally matching About update status.">Update %1$s has been downloaded.</string>
     <string name="update_available_title">Update Available</string>
-    <string name="update_available_message_format">Hoshi Reader %1$s is available.</string>
+    <string name="update_available_message_format">Akari Plus %1$s is available.</string>
     <string name="backup_books" comment="Backup section label, intentionally matching the Books tab label.">Books</string>
     <string name="backup_dictionaries" comment="Backup section label, intentionally matching the Dictionaries settings label.">Dictionaries</string>
     <string name="backup_ttu_bookdata">ッツ Backup</string>
@@ -575,7 +575,7 @@
     <string name="external_lookup_builder">Create a lookup link</string>
     <string name="external_lookup_example" translatable="false">猫</string>
     <string name="external_lookup_query">Word or sentence</string>
-    <string name="external_lookup_in_app">Open in Hoshi</string>
+    <string name="external_lookup_in_app">Open in Akari Plus</string>
     <string name="external_lookup_popup_hint">When off, results appear in a popup.</string>
     <string name="external_lookup_app_hint">Show results in the Dictionary tab.</string>
     <string name="external_lookup_empty_hint">With no text, the link opens the Dictionary search field.</string>
@@ -591,7 +591,7 @@
     <string name="external_lookup_active_profile">Lookup profile · %1$s</string>
     <string name="external_lookup_parameters">URL parameters</string>
     <string name="external_lookup_text_hint">The word or sentence to look up, for example text=食べる. Leave it blank to open Dictionary without searching.</string>
-    <string name="external_lookup_mode_hint">By default, results appear in a popup. Add mode=app to open them in Hoshi.</string>
+    <string name="external_lookup_mode_hint">By default, results appear in a popup. Add mode=app to open them in Akari Plus.</string>
     <string name="external_lookup_template_hint">For custom links in other apps, replace the value after text= with the app’s selected text variable. Use URL encoding for spaces and symbols like &amp; or #.</string>
     <string name="external_lookup_actions">Look up text without a link</string>
     <string name="external_lookup_selection">Text selection</string>
@@ -599,7 +599,7 @@
     <string name="external_lookup_share_hint">Share plain text with %1$s.</string>
     <string name="external_lookup_translate">Translate</string>
     <string name="external_lookup_translate_hint">If Translate lets you choose an app, select %1$s to look up the text.</string>
-    <string name="external_lookup_actions_hint">These actions show a popup over the current app. Hoshi saves lookups from other apps in Dictionary history.</string>
+    <string name="external_lookup_actions_hint">These actions show a popup over the current app. Akari Plus saves lookups from other apps in Dictionary history.</string>
     <string name="audio_sources">Sources</string>
     <string name="audio_add_source">Add Source</string>
     <string name="audio_name">Name</string>
@@ -732,7 +732,7 @@
     <string name="anki_add_format">Add Card Format</string>
     <string name="anki_duplicate_format">Duplicate This Format</string>
     <string name="anki_delete_format_title">Delete “%1$s”?</string>
-    <string name="anki_delete_format_confirmation">This permanently deletes the card format and its field mappings from Hoshi.</string>
+    <string name="anki_delete_format_confirmation">This permanently deletes the card format and its field mappings from Akari Plus.</string>
     <string name="anki_format_name">Format Name</string>
     <string name="anki_format_icon">Icon</string>
     <string name="anki_icon_square">Square</string>
@@ -758,7 +758,7 @@
     <string name="anki_queue_remove">Remove Card</string>
     <string name="anki_queue_remove_title">Remove “%1$s” from the queue?</string>
     <string name="anki_queue_paused">Waiting for the original AnkiConnect address.</string>
-    <string name="anki_queue_unconfirmed">AnkiConnect did not confirm whether the card was added. Hoshi will retry.</string>
+    <string name="anki_queue_unconfirmed">AnkiConnect did not confirm whether the card was added. Akari Plus will retry.</string>
     <string name="anki_connect_address">Address</string>
     <string name="anki_connect_url">AnkiConnect URL</string>
     <string name="anki_connect_api_key">API Key (optional)</string>
@@ -766,7 +766,7 @@
     <string name="anki_connect_use">Use AnkiConnect</string>
     <string name="anki_connect_use_description">This replaces AnkiDroid requests with AnkiConnect JSON requests.</string>
     <string name="anki_connect_setup_warning_title">Most users do not need AnkiConnect</string>
-    <string name="anki_connect_setup_warning_message">Hoshi can fetch decks and note types and create cards directly through AnkiDroid with no extra setup.\n\nAnkiConnect is intended only for users who run their own instance and understand how to configure it. Once enabled, it replaces AnkiDroid; incorrect setup will prevent Hoshi from fetching decks and note types or creating cards. Unless you know you need it, leave this switch off.</string>
+    <string name="anki_connect_setup_warning_message">Akari Plus can fetch decks and note types and create cards directly through AnkiDroid with no extra setup.\n\nAnkiConnect is intended only for users who run their own instance and understand how to configure it. Once enabled, it replaces AnkiDroid; incorrect setup will prevent Akari Plus from fetching decks and note types or creating cards. Unless you know you need it, leave this switch off.</string>
     <string name="anki_connect_address_help">Use HTTPS for internet hosts. HTTP is accepted only for localhost and private network addresses.</string>
     <string name="anki_connect_connection">Connection status</string>
     <string name="anki_connect_connected" comment="AnkiConnect connection state, intentionally matching sync connection state.">Connected</string>
@@ -789,15 +789,15 @@
     <string name="anki_connect_invalid_url">Invalid AnkiConnect URL.</string>
     <string name="diagnostics_saved">Diagnostics saved.</string>
     <string name="diagnostics_copy_all">Copy all</string>
-    <string name="diagnostics_recorded_environment">Hoshi Diagnostics · %1$s\nEnvironment at time of event</string>
-    <string name="diagnostics_current_environment">Hoshi Diagnostics · %1$s\nCurrent environment</string>
+    <string name="diagnostics_recorded_environment">Akari Plus Diagnostics · %1$s\nEnvironment at time of event</string>
+    <string name="diagnostics_current_environment">Akari Plus Diagnostics · %1$s\nCurrent environment</string>
     <string name="diagnostics_missing_environment">No environment was recorded.</string>
     <string name="diagnostics_copied">Record copied.</string>
     <string name="diagnostics_copy_failed">Unable to copy the record.</string>
     <string name="diagnostics_save_failed">Unable to save diagnostics.</string>
     <string name="diagnostics_save">Save Diagnostics</string>
     <string name="diagnostics_share">Share Diagnostics</string>
-    <string name="diagnostics_share_subject">Hoshi diagnostics</string>
+    <string name="diagnostics_share_subject">Akari Plus diagnostics</string>
     <string name="build_commit">Build commit</string>
     <string name="diagnostics_open_snapshot_failed">Unable to open the source snapshot</string>
     <string name="about_storage_cleanup">Storage Cleanup</string>
@@ -833,7 +833,7 @@
     <string name="about_update_downloading">An update is downloading.</string>
     <string name="about_update_downloaded_format" comment="About update status, intentionally matching downloaded update prompt message.">Update %1$s has been downloaded.</string>
     <string name="about_update_last_download_failed">The last update download failed.</string>
-    <string name="about_update_check_github">Check GitHub Releases for a newer Hoshi Reader APK.</string>
+    <string name="about_update_check_github">Check GitHub Releases for a newer Akari Plus APK.</string>
     <string name="about_update_checking_github">Checking GitHub Releases…</string>
     <string name="about_update_latest">You are running the latest version.</string>
     <string name="about_update_no_matching_apk">A newer release was found, but it does not include a single matching APK.</string>
@@ -911,7 +911,7 @@
     <string name="book_cover_wallpaper_not_allowed">Device policy does not allow this app to change the wallpaper.</string>
     <string name="book_cover_wallpaper_ireader">Update iReader book cover screen saver</string>
     <string name="book_cover_wallpaper_ireader_summary">Update iReader’s built-in Book Cover screen saver whenever a book opens.</string>
-    <string name="book_cover_wallpaper_ireader_select_system_option">First open any book in the built-in iReader app. Then select Book Cover in the device’s screen saver settings, tap Apply, and return to Hoshi.</string>
+    <string name="book_cover_wallpaper_ireader_select_system_option">First open any book in the built-in iReader app. Then select Book Cover in the device’s screen saver settings, tap Apply, and return to Akari Plus.</string>
     <string name="book_cover_wallpaper_ireader_not_supported">This private iReader screen saver integration is not available on this device or firmware.</string>
     <string name="book_cover_wallpaper_ireader_not_selected_error">Couldn’t update the iReader screen saver. Open any book in the built-in iReader app, then select Book Cover in the device’s screen saver settings and tap Apply.</string>
     <string name="book_cover_wallpaper_vendor_integrations">E-Ink Device Integrations</string>
@@ -1071,8 +1071,8 @@
     <string name="sasayaki_transcription_fast_description">Uses more device resources. Transcription may finish sooner, and your device may get warmer.</string>
     <string name="sync_provider">Provider</string>
     <string name="sync_provider_ttu">ッツ/yatsu</string>
-    <string name="sync_hoshi_description">Sync your library between Hoshi Reader devices.</string>
-    <string name="sync_unsupported_format">This library uses an unsupported sync format. Update Hoshi Reader to sync.</string>
+    <string name="sync_hoshi_description">Sync your library between your devices.</string>
+    <string name="sync_unsupported_format">This library uses an unsupported sync format. Update Akari Plus to sync.</string>
     <string name="sync_book_deleted">This book was deleted.</string>
     <string name="sync_book_not_uploaded">This book has not been uploaded yet.</string>
     <string name="sync_last_sync">Last Sync</string>
@@ -1109,7 +1109,7 @@
     <string name="tts_tab_voice" comment="TTS panel tab containing source, voice and rate controls.">Voice</string>
     <string name="tts_tab_dictionary">Replacements</string>
     <string name="tts_rate_label">Engine speech rate</string>
-    <string name="tts_playback_rate">Hoshi playback speed</string>
+    <string name="tts_playback_rate">Akari Plus playback speed</string>
     <string name="tts_rate_value">%1$.2f×</string>
     <string name="tts_enabled">Enable TTS</string>
     <string name="tts_previous_sentence" comment="Move between synthesized text sentences.">Previous sentence</string>
@@ -1211,7 +1211,7 @@
         <item quantity="other">%1$d sentences</item>
     </plurals>
     <string name="tts_sentence_pause" comment="TTS synthesis parameter">Extra pause between sentences</string>
-    <string name="tts_sentence_pause_hint" comment="TTS synthesis parameter">Hoshi waits between sentences during continuous reading. This delay is not included in exported audio.</string>
+    <string name="tts_sentence_pause_hint" comment="TTS synthesis parameter">Akari Plus waits between sentences during continuous reading. This delay is not included in exported audio.</string>
     <string name="tts_synthesis_volume" comment="TTS synthesis parameter">Synthesis volume</string>
     <string name="tts_milliseconds" comment="TTS synthesis parameter">%1$d ms</string>
     <string name="tts_relative_percent" comment="TTS synthesis parameter">%1$+d%%</string>
@@ -1285,10 +1285,10 @@
     <string name="profiles_update_failed">Could not update the profile.</string>
     <string name="reader_appearance_font_delete_failed">Could not delete the font.</string>
     <string name="sasayaki_transcription_error_unknown">Transcription failed.</string>
-    <string name="update_install_permission_required">Allow Hoshi Reader to install unknown apps, then tap Install again.</string>
-    <string name="update_install_permission_settings_failed">Allow Hoshi Reader to install unknown apps in Android settings, then tap Install again.</string>
+    <string name="update_install_permission_required">Allow Akari Plus to install unknown apps, then tap Install again.</string>
+    <string name="update_install_permission_settings_failed">Allow Akari Plus to install unknown apps in Android settings, then tap Install again.</string>
     <string name="update_installer_unavailable">No APK installer is available on this device.</string>
-    <string name="update_installer_blocked">Android blocked the package installer. Allow Hoshi Reader to install unknown apps, then tap Install again.</string>
+    <string name="update_installer_blocked">Android blocked the package installer. Allow Akari Plus to install unknown apps, then tap Install again.</string>
     <string name="diagnostics_load_failed">Unable to load diagnostics.</string>
     <string name="diagnostics_share_failed">Unable to share diagnostics.</string>
     <string name="reader_image_load_failed">Unable to display image.</string>
@@ -1346,15 +1346,16 @@
     <string name="preview_unavailable">No preview build is currently available.</string>
     <string name="preview_check_failed">Unable to check preview builds</string>
     <string name="preview_download_failed">Unable to prepare the preview APK</string>
-    <string name="preview_download_title">Hoshi Reader Preview %1$s</string>
+    <string name="preview_download_title">Akari Plus Preview %1$s</string>
     <string name="preview_downloading">Downloading preview…</string>
     <string name="preview_downloaded">Preview downloaded and ready to install.</string>
 
     <string name="about_project">Project</string>
-    <string name="about_android_project">Hoshi Reader Android</string>
+    <string name="about_android_project">Akari Plus</string>
+    <string name="about_original_project">Hoshi Reader Android</string>
     <string name="about_ios_project">Hoshi Reader iOS</string>
     <string name="about_support">Donate</string>
-    <string name="about_support_footer">If Hoshi is useful to you, consider supporting its development.</string>
+    <string name="about_support_footer">Akari Plus is built on Hoshi Reader Android. Consider supporting its author.</string>
     <string name="about_sponsors">GitHub Sponsors</string>
     <string name="about_kofi">Ko-fi</string>
     <string name="about_wechat">WeChat appreciation</string>
@@ -1505,4 +1506,44 @@
     <string name="reader_count_words" comment="Reader progress count unit">Words</string>
     <string name="reader_count_pages" comment="Reader progress count unit">Pages</string>
     <string name="reader_page_measurement_failed">Could not calculate reader pages</string>
+    <string name="settings_group_reading">Reading experience</string>
+    <string name="settings_group_lookup">Looking up words</string>
+    <string name="settings_group_app">App</string>
+    <string name="settings_sync_card_title">Your library on every device</string>
+    <string name="settings_sync_card_message">Sync with Google Drive. Akari Plus only sees the files it creates there.</string>
+    <string name="bookshelf_continue_reading">Continue reading</string>
+    <string name="bookshelf_empty_restore">Restore from Google Drive</string>
+    <string name="bookshelf_import_files_hint">Pick one or many from this phone</string>
+    <string name="bookshelf_import_folder_hint">Every EPUB inside, including subfolders</string>
+    <string name="onboarding_welcome">Read real Japanese books. Tap any word, and understand it in its sentence.</string>
+    <string name="onboarding_start">Get started</string>
+    <string name="onboarding_have_library">I already have a library on Google Drive</string>
+    <string name="onboarding_dictionaries_title">Choose your dictionaries</string>
+    <string name="onboarding_dictionaries_message">These open when you tap a word. You can add more later.</string>
+    <string name="onboarding_done">Open my library</string>
+    <string name="onboarding_skip">Not now</string>
+    <string name="onboarding_continue_background">Continue in the background</string>
+    <string name="dictionary_empty_title">Look up any word</string>
+    <string name="dictionary_empty_message">Type or paste Japanese text. The words you look up stay here, ready to open again.</string>
+    <string name="dictionary_missing_title">No dictionaries yet</string>
+    <string name="dictionary_missing_message">Add a dictionary, and tapping any word will show what it means.</string>
+    <string name="dictionary_missing_action">Add dictionaries</string>
+    <string name="dictionary_no_match_format">No word matches “%1$s”</string>
+    <string name="dictionary_no_match_hint">Check the spelling, or try the word’s dictionary form, like 食べる for 食べた.</string>
+    <string name="statistics_empty_title">Your reading shows up here</string>
+    <string name="statistics_empty_message">Read for a minute, and your time, speed and streak start to fill in.</string>
+    <string name="statistics_empty_action">Go to my library</string>
+    <string name="statistics_goal_met">Goal reached for today</string>
+    <plurals name="statistics_minutes_to_goal">
+        <item quantity="one">%1$d minute to your goal</item>
+        <item quantity="other">%1$d minutes to your goal</item>
+    </plurals>
+    <plurals name="statistics_characters_to_goal">
+        <item quantity="one">%1$s character to your goal</item>
+        <item quantity="other">%1$s characters to your goal</item>
+    </plurals>
+    <plurals name="statistics_days_in_a_row">
+        <item quantity="one">%1$d day in a row</item>
+        <item quantity="other">%1$d days in a row</item>
+    </plurals>
 </resources>

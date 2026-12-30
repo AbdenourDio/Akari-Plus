@@ -1,5 +1,8 @@
 package moe.antimony.hoshi.features.statistics
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,16 +21,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
@@ -37,10 +42,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import moe.antimony.hoshi.R
+import moe.antimony.hoshi.ui.HoshiSettleEasing
+import moe.antimony.hoshi.ui.hoshiMotionEnabled
 import moe.antimony.hoshi.ui.theme.LocalHoshiEInkMode
-import moe.antimony.hoshi.ui.theme.hoshiContainerBorder
+import moe.antimony.hoshi.ui.theme.hoshiAccent
+import moe.antimony.hoshi.ui.theme.hoshiCardBorder
 import moe.antimony.hoshi.ui.theme.hoshiSurfaces
 
 @Composable
@@ -82,7 +91,7 @@ internal fun TodayStatisticsSection(
         Surface(
             shape = MaterialTheme.shapes.large,
             color = hoshiSurfaces.group,
-            border = hoshiContainerBorder(),
+            border = hoshiCardBorder(),
         ) {
             Box(Modifier.padding(16.dp)) { StatisticsHeatmap(heatmap, heatmapScrollState) }
         }
@@ -126,7 +135,7 @@ private fun DailyGoalGauge(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
         color = hoshiSurfaces.group,
-        border = hoshiContainerBorder(),
+        border = hoshiCardBorder(),
     ) {
         BoxWithConstraints(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
             val ringSize = (maxWidth * 0.36f).coerceAtMost(128.dp)
@@ -136,6 +145,14 @@ private fun DailyGoalGauge(
             ) {
                 GoalProgressRing(statisticsDailyGoalProgress(today, settings), today.targetPercent, Modifier.size(ringSize))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column {
+                        Text(goalText(today, settings), style = MaterialTheme.typography.titleMedium)
+                        if (today.dailyStreakDays > 1) Text(
+                            pluralStringResource(R.plurals.statistics_days_in_a_row, today.dailyStreakDays, today.dailyStreakDays),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = hoshiSurfaces.muted,
+                        )
+                    }
                     TodayMetric(
                         label = stringResource(R.string.statistics_target_type_characters),
                         value = formatStatisticsGroupedCount(today.totalCharacters),
@@ -154,6 +171,22 @@ private fun DailyGoalGauge(
         }
     }
 }
+
+@Composable
+private fun goalText(today: TodayStatisticsUi, settings: StatisticsTargetSettings): String {
+    if (statisticsDailyGoalProgress(today, settings) >= 1f) return stringResource(R.string.statistics_goal_met)
+    val left = statisticsLeftToGoal(today, settings)
+    return when (settings.dailyTargetType) {
+        DailyTargetType.Characters -> pluralStringResource(R.plurals.statistics_characters_to_goal, left, formatStatisticsGroupedCount(left))
+        DailyTargetType.Duration -> pluralStringResource(R.plurals.statistics_minutes_to_goal, left, left)
+    }
+}
+
+/** Characters or whole minutes left. A started minute still counts, so this is never 0 before the goal is met. */
+internal fun statisticsLeftToGoal(today: TodayStatisticsUi, settings: StatisticsTargetSettings): Int = when (settings.dailyTargetType) {
+    DailyTargetType.Characters -> settings.dailyCharacterTarget - today.totalCharacters
+    DailyTargetType.Duration -> ceil(settings.dailyDurationTargetMinutes - today.readingSeconds / 60.0).toInt()
+}.coerceAtLeast(0)
 
 @Composable
 private fun TodayMetric(label: String, value: String, target: String?) {
@@ -183,7 +216,6 @@ private fun TodayMetric(label: String, value: String, target: String?) {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun GoalProgressRing(progress: Float, percent: Int, modifier: Modifier) {
     val primary = MaterialTheme.colorScheme.primary
@@ -194,17 +226,21 @@ private fun GoalProgressRing(progress: Float, percent: Int, modifier: Modifier) 
                 color = primary, strokeWidth = 7.dp, trackColor = primary.copy(alpha = 0.15f),
             )
         } else {
-            val stroke = Stroke(with(LocalDensity.current) { 7.dp.toPx() }, cap = StrokeCap.Round)
-            CircularWavyProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxSize(),
-                color = primary,
-                trackColor = primary.copy(alpha = 0.16f),
-                stroke = stroke,
-                trackStroke = stroke,
-                wavelength = 24.dp,
-                waveSpeed = 0.dp,
-            )
+            val motion = hoshiMotionEnabled()
+            val stroke = Stroke(with(LocalDensity.current) { 12.dp.toPx() }, cap = StrokeCap.Round)
+            val fill = hoshiAccent.fill
+            val track = hoshiSurfaces.divider
+            // The ring fills once when the page opens, then follows new reading.
+            val shown = remember { Animatable(if (motion) 0f else progress) }
+            LaunchedEffect(progress, motion) {
+                if (motion) shown.animateTo(progress, tween(900, easing = HoshiSettleEasing)) else shown.snapTo(progress)
+            }
+            Canvas(Modifier.fillMaxSize()) {
+                val inset = stroke.width / 2
+                val arc = Size(size.width - stroke.width, size.height - stroke.width)
+                drawArc(track, 0f, 360f, false, Offset(inset, inset), arc, style = stroke)
+                if (shown.value > 0f) drawArc(fill, -90f, 360f * shown.value, false, Offset(inset, inset), arc, style = stroke)
+            }
         }
         if (progress >= 1f) {
             Icon(Icons.Rounded.CheckCircle, null, Modifier.fillMaxSize(0.48f), tint = primary)

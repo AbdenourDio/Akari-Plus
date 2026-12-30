@@ -107,7 +107,7 @@ internal class AndroidUpdateDownloadManager internal constructor(
         val request = DownloadManager.Request(downloadUrl.toUri())
             .setTitle(update.previewCommitSha?.let {
                 languageContext.getString(R.string.preview_download_title, it.take(7))
-            } ?: "Hoshi Reader ${update.versionName}")
+            } ?: "Akari Plus ${update.versionName}")
             .setDescription(languageContext.getString(R.string.update_downloading_notification))
             .setMimeType(ApkMimeType)
             .setAllowedOverMetered(true)
@@ -169,7 +169,7 @@ internal class AndroidUpdateDownloadManager internal constructor(
 
     companion object {
         const val ApkMimeType = "application/vnd.android.package-archive"
-        const val UpdateFileName = "Hoshi-Reader-update.apk"
+        const val UpdateFileName = "Akari-Plus-update.apk"
     }
 }
 

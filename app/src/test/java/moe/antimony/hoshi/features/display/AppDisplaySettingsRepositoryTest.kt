@@ -2,6 +2,8 @@ package moe.antimony.hoshi.features.display
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import java.io.Closeable
@@ -9,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -32,7 +35,7 @@ class AppDisplaySettingsRepositoryTest {
             assertEquals(DisplayPaletteSlot.Light, settings.manualPaletteSlot)
             assertEquals(DisplayPalettePreset.Light, settings.lightPalette.preset)
             assertEquals(DisplayPalettePreset.Dark, settings.darkPalette.preset)
-            assertEquals(DisplayAccentSource.System, settings.accentSource)
+            assertEquals(DisplayAccentSource.Hoshi, settings.accentSource)
             assertEquals(0xFF6650A4L, settings.accentSeed)
             assertEquals(AppDisplaySettingsRepository.CurrentMigrationVersion, settings.migrationVersion)
         }
@@ -61,6 +64,31 @@ class AppDisplaySettingsRepositoryTest {
         } finally {
             scope.cancel()
         }
+    }
+
+    @Test
+    fun appPaletteReplacesOnlyTheOldDefaultAccentAndKeepsEveryOtherChoice() = runBlocking {
+        for ((stored, expected) in listOf(
+            DisplayAccentSource.System to DisplayAccentSource.Hoshi,
+            DisplayAccentSource.Custom to DisplayAccentSource.Custom,
+        )) {
+            val dataStore = InMemoryPreferences()
+            dataStore.edit {
+                it[stringPreferencesKey("settings")] =
+                    """{"autoSwitch":false,"eInkDarkTheme":true,"accentSource":"$stored","migrationVersion":1}"""
+            }
+            val migrated = AppDisplaySettingsRepository(dataStore).settings.first()
+            assertEquals(expected, migrated.accentSource)
+            assertFalse(migrated.autoSwitch)
+            assertEquals(true, migrated.eInkDarkTheme)
+            assertEquals(AppDisplaySettingsRepository.CurrentMigrationVersion, migrated.migrationVersion)
+        }
+    }
+
+    private class InMemoryPreferences : DataStore<Preferences> {
+        override val data = MutableStateFlow(emptyPreferences())
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+            transform(data.value).also { data.value = it }
     }
 
     @Test

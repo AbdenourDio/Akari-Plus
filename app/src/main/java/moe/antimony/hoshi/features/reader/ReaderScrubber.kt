@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
@@ -54,6 +55,8 @@ import kotlin.math.roundToInt
 import moe.antimony.hoshi.epub.EpubBook
 import moe.antimony.hoshi.epub.EpubTocItem
 import moe.antimony.hoshi.epub.tocCharacterStart
+import moe.antimony.hoshi.ui.theme.StarGold
+import moe.antimony.hoshi.ui.theme.StarGoldInk
 
 internal val ReaderScrubberTouchHeight = 44.dp
 internal val ReaderScrubberExpandedHeight = 12.dp
@@ -174,7 +177,13 @@ internal fun ReaderScrubber(
                         .then(if (eInk) Modifier.border(1.dp, color, shape) else Modifier),
                     contentAlignment = if (vertical) AbsoluteAlignment.CenterRight else AbsoluteAlignment.CenterLeft,
                 ) {
-                    Box(Modifier.fillMaxWidth(fill.coerceIn(0f, 1f)).fillMaxHeight().background(color))
+                    // The page can be darker or lighter than the app, so the star color follows the page ink.
+                    val fillColor = when {
+                        eInk -> color
+                        Color(colors.menuContent).luminance() > 0.5f -> StarGold
+                        else -> StarGoldInk
+                    }
+                    Box(Modifier.fillMaxWidth(fill.coerceIn(0f, 1f)).fillMaxHeight().background(fillColor))
                 }
                 if (preview != null) {
                     val trackPx = with(LocalDensity.current) { trackWidth.roundToPx() }

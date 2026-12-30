@@ -7,12 +7,12 @@
 :where(html[data-hoshi-color-scheme="light"], html[data-hoshi-color-scheme="light"] body) {
         --background-color: #fff;
         --background-color-light: #fff;
-        --text-color: #000;
-        --text-color-light1: #555555;
+        --text-color: #16181d;
+        --text-color-light1: #545a64;
         --text-color-light2: #666666;
         --text-color-light3: #777777;
         --text-color-light4: #888888;
-        --background-color-dark1: #eeeeee;
+        --background-color-dark1: #ecebe6;
         --danger-color: #c83c28;
         --danger-color-light: #dd6755;
         --danger-color-lighter: #e68d7f;
@@ -22,28 +22,31 @@
         --danger-color-transparent25: rgba(200, 60, 40, 0.25);
         --success-color: #51ab30;
         --pronunciation-annotation-color: #000000;
-        --accent-color: #1a73e8;
+        --accent-color: #7a5200;
+        --hoshi-star-color: #7a5200;
+        --hoshi-star-surface: rgba(242, 193, 78, 0.2);
+        --hoshi-lit-word: rgba(242, 193, 78, 0.5);
         --link-color: var(--accent-color);
         --headword-reading-text-color: var(--text-color);
-        --light-border-color: #eeeeee;
-        --medium-border-color: #dddddd;
+        --light-border-color: #ecebe6;
+        --medium-border-color: #dfddd6;
         --tag-dictionary-background-color: #aa66cc;
         --sidebar-button-danger-background-color-active: #bb2222;
-        --hoshi-button-color: #000;
+        --hoshi-button-color: #16181d;
         --hoshi-button-disabled-color: #999;
     color-scheme: light;
     --hoshi-monochrome-filter: brightness(0);
 }
 
 :where(html[data-hoshi-color-scheme="dark"], html[data-hoshi-color-scheme="dark"] body) {
-        --background-color: #000;
-        --background-color-light: #000;
-        --text-color: #fff;
-        --text-color-light1: #aaaaaa;
+        --background-color: #161a21;
+        --background-color-light: #161a21;
+        --text-color: #ecedef;
+        --text-color-light1: #a6adb8;
         --text-color-light2: #999999;
         --text-color-light3: #888888;
         --text-color-light4: #777777;
-        --background-color-dark1: #333333;
+        --background-color-dark1: #1f242d;
         --danger-color: #dd6755;
         --danger-color-light: #c83c28;
         --danger-color-lighter: #9e301f;
@@ -53,14 +56,17 @@
         --danger-color-transparent25: rgba(221, 103, 85, 0.25);
         --success-color: #75cf54;
         --pronunciation-annotation-color: #ffffff;
-        --accent-color: #4a91ed;
+        --accent-color: #f2c14e;
+        --hoshi-star-color: #f2c14e;
+        --hoshi-star-surface: rgba(242, 193, 78, 0.12);
+        --hoshi-lit-word: rgba(242, 193, 78, 0.34);
         --link-color: var(--accent-color);
         --headword-reading-text-color: var(--text-color);
-        --light-border-color: #2f2f2f;
-        --medium-border-color: #3f3f3f;
+        --light-border-color: #2a303a;
+        --medium-border-color: #39404c;
         --tag-dictionary-background-color: #9057ad;
         --sidebar-button-danger-background-color-active: #bb2222;
-        --hoshi-button-color: #fff;
+        --hoshi-button-color: #ecedef;
         --hoshi-button-disabled-color: #666;
     color-scheme: dark;
     --hoshi-monochrome-filter: brightness(0) invert(1);
@@ -69,7 +75,7 @@
 :where(button.button-slot) { color: var(--hoshi-button-color); }
 :where(button.button-slot:disabled) { color: var(--hoshi-button-disabled-color); }
 .overlay { background: #eee; color: var(--text-color); }
-:where(html[data-hoshi-color-scheme="dark"]) .overlay { background: #222; }
+:where(html[data-hoshi-color-scheme="dark"]) .overlay { background: #1f242d; }
 :where(html[data-hoshi-color-scheme="dark"]) .audio-candidate-menu {
     border-color: rgba(235, 235, 245, 0.28);
     background: var(--background-color-dark1);
@@ -90,6 +96,9 @@ html[data-hoshi-eink-mode="true"] body {
     --text-color-light4: #000;
     --background-color-dark1: #fff;
     --accent-color: var(--text-color);
+    --hoshi-star-color: var(--text-color);
+    --hoshi-star-surface: transparent;
+    --hoshi-lit-word: transparent;
     --light-border-color: var(--text-color);
     --medium-border-color: var(--text-color);
     --tag-dictionary-background-color: var(--background-color);
@@ -113,6 +122,11 @@ html[data-hoshi-eink-mode="true"] ::highlight(hoshi-selection) {
     text-decoration-color: #000;
     text-decoration-thickness: 1.5px;
     text-underline-offset: 2px;
+}
+
+html[data-hoshi-eink-mode="true"] .ai-explanation {
+    border: 1px solid currentColor;
+    border-radius: 0;
 }
 
 html[data-hoshi-eink-mode="true"] .deinflection-tag,

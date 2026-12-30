@@ -154,6 +154,7 @@ class ProcessTextLookupActivity : AppCompatActivity() {
                 darkTheme = loadedReaderSettings?.usesDarkInterface(systemDark) ?: systemDark,
                 eInkMode = loadedReaderSettings?.eInkMode ?: false,
                 useDarkSystemBarIcons = loadedReaderSettings?.usesDarkSystemBarIcons(systemDark) ?: !systemDark,
+                dynamicColor = loadedReaderSettings?.displaySettings?.accentSource == DisplayAccentSource.System,
                 accentSeed = loadedReaderSettings?.displaySettings?.takeIf { it.accentSource == DisplayAccentSource.Custom }?.accentSeed,
             ) {
                 DictionaryLookupError(historyState.operationError, dependencies.lookupHistory::dismissOperationError)

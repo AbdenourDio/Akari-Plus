@@ -86,8 +86,8 @@ android {
         applicationId = "io.github.abdenourdio.reader"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10600
-        versionName = "1.6.0"
+        versionCode = 10700
+        versionName = "1.7.0"
         releaseVersionCode?.let { versionCode = it }
         releaseVersionName?.let { versionName = it }
         buildConfigField("String", "BUILD_COMMIT_SHA", "\"$buildCommitSha\"")
@@ -121,7 +121,7 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
-            manifestPlaceholders["appLabel"] = "Hoshi+ Debug"
+            manifestPlaceholders["appLabel"] = "Akari Plus Debug"
             ndk {
                 abiFilters += listOf("arm64-v8a", "x86_64")
             }
@@ -129,7 +129,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            manifestPlaceholders["appLabel"] = "Hoshi+"
+            manifestPlaceholders["appLabel"] = "Akari Plus"
             ndk {
                 // Each release APK targets one ABI. CI publishes ARM builds, and debug also supports x86_64.
                 //noinspection ChromeOsAbiSupport

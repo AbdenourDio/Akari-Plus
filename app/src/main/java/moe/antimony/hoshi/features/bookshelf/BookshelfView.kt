@@ -15,6 +15,7 @@ import moe.antimony.hoshi.ui.HoshiRemovalDialog
 import moe.antimony.hoshi.ui.RemovalAlternative
 import moe.antimony.hoshi.ui.HoshiSubmenu
 import moe.antimony.hoshi.features.sync.syncKey
+import moe.antimony.hoshi.ui.theme.hoshiAccent
 import moe.antimony.hoshi.ui.theme.hoshiSurfaces
 import androidx.compose.runtime.produceState
 import android.content.Intent
@@ -80,7 +81,6 @@ import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import moe.antimony.hoshi.ui.HoshiAlertDialog as AlertDialog
-import moe.antimony.hoshi.ui.HoshiButton as Button
 import androidx.compose.material.icons.outlined.LibraryAddCheck
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Deselect
@@ -220,6 +220,7 @@ internal fun BookshelfView(
     pendingImportUri: Uri? = null,
     onPendingImportConsumed: () -> Unit = {},
     onOpenReader: (String, Boolean) -> Unit,
+    onOpenSync: () -> Unit,
     layoutSpec: MainShellLayoutSpec,
 ) {
     val context = LocalContext.current
@@ -372,6 +373,7 @@ internal fun BookshelfView(
         onImportFiles = ::launchBookImporter,
         onImportFolder = ::launchBookFolderImporter,
         onOpenBook = booksViewModel::openBook,
+        onOpenSync = onOpenSync,
         onRefreshRemoteBooks = booksViewModel::refreshRemoteBooks,
         onImportRemoteBook = { entry ->
             if (syncSettings != null && syncAudio != null) booksViewModel.importRemoteBook(
@@ -877,6 +879,7 @@ internal fun BooksTab(
     onDownloadBook: (BookEntry) -> Unit,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
+    onOpenSync: () -> Unit = {},
 ) {
     val contentLanguageProfile = profileState.effectiveContentLanguageProfile
     val visibleSeries = if (state.showSeries) state.seriesCatalog.groups else emptyList()
@@ -1070,6 +1073,7 @@ internal fun BooksTab(
                                 EmptyBooksView(
                                     enabled = !fileTaskBlocked,
                                     onImport = { onImportFiles(null) },
+                                    onOpenSync = onOpenSync,
                                     modifier = libraryWidth.padding(horizontal = layoutSpec.pageHorizontalPaddingDp.dp),
                                 )
                             } else if (state.isLoading && !fileTaskBlocked) {
@@ -1313,6 +1317,25 @@ internal fun BooksTab(
                             }
                         }
 
+                        fun LazyGridScope.continueReading(section: BookshelfSectionModel, entry: BookEntry) {
+                            val id = entry.metadata.id
+                            item(key = "continue:$id", span = { GridItemSpan(maxLineSpan) }, contentType = "continue") {
+                                BookMenuCell(isBookContextMenuExpanded(contextMenuTarget, section, entry), cell = { preview ->
+                                    ContinueReadingCard(
+                                        entry = entry,
+                                        progress = state.bookProgressById[id] ?: 0.0,
+                                        coverSource = state.coverSourcesById[id],
+                                        coverMode = state.coverMode,
+                                        enabled = !fileTaskBlocked && !preview,
+                                        onOpen = { onOpenBook(entry) },
+                                        onLongPress = if (preview) null else ({ onContextMenuTargetChange(bookContextMenuTarget(section, entry)) }),
+                                    )
+                                }) { preview ->
+                                    BookMenu(section, entry, preview)
+                                }
+                            }
+                        }
+
                         fun LazyGridScope.expandableBookSection(section: BookshelfSectionModel) {
                             val expanded = state.shelfExpansionState[section.layoutKey] ?: section.isReading
                             homeSectionHeader(section, expanded, enabled = !fileTaskBlocked) {
@@ -1378,7 +1401,11 @@ internal fun BooksTab(
                                     (spineGrid?.let { it.bookHeight * 0.08f + ShelfFoot } ?: 0.dp)),
                             ) { reorder ->
                                 if (detail == null && !searching) {
-                                    home.reading?.let { expandableBookSection(it) }
+                                    val hero = if (state.isSelecting) null else continueReadingBook(home.reading)
+                                    if (hero != null) continueReading(checkNotNull(home.reading), hero)
+                                    // The rest of the books in progress follow the one to continue.
+                                    home.reading?.let { reading -> reading.copy(books = reading.books.filter { it != hero }) }
+                                        ?.takeIf { it.books.isNotEmpty() }?.let { expandableBookSection(it) }
                                 }
                                 if (detail == null && visibleShelfCards.isNotEmpty()) {
                                     item(key = "header:custom-shelves", span = { GridItemSpan(maxLineSpan) }) {
@@ -1793,6 +1820,8 @@ private fun BookGridCell(
     onLongPress: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    val flights = LocalCoverFlights.current
+    val position = remember { CoverPosition() }
     BookshelfBookCell(
         listLayout = listLayout,
         progress = progress,
@@ -1800,7 +1829,14 @@ private fun BookGridCell(
         modifier = if (isSelecting) {
             Modifier.toggleable(value = isSelected, enabled = enabled, role = Role.Checkbox, onValueChange = { onToggleSelected() })
         } else {
-            modifier.combinedClickable(enabled = enabled, onClick = onOpen, onLongClick = onLongPress)
+            modifier.combinedClickable(
+                enabled = enabled,
+                onClick = {
+                    flights?.prepare(entry.metadata.id, coverSource.takeIf { coverMode == BookshelfCoverMode.Show }, position.bounds())
+                    onOpen()
+                },
+                onLongClick = onLongPress,
+            )
         },
         cover = {
             BookCoverCard(
@@ -1809,6 +1845,7 @@ private fun BookGridCell(
                 author = entry.metadata.author,
                 coverSource = coverSource,
                 coverMode = coverMode,
+                modifier = position.modifier,
                 neutralFallback = neutralFallback,
                 dimmed = isSelecting && !isSelected,
             )
@@ -1994,8 +2031,8 @@ private fun ReadingProgressPill(progress: Double, modifier: Modifier = Modifier)
     val clamped = progress.coerceIn(0.0, 1.0).toFloat()
     val eInkMode = LocalHoshiEInkMode.current
     val colorScheme = MaterialTheme.colorScheme
-    val progressTrackColor = if (eInkMode) hoshiSurfaces.group else hoshiSurfaces.nested
-    val progressFillColor = if (eInkMode) colorScheme.onSurface else colorScheme.primary
+    val progressTrackColor = if (eInkMode) hoshiSurfaces.group else hoshiSurfaces.divider
+    val progressFillColor = if (eInkMode) colorScheme.onSurface else hoshiAccent.fill
     val progressBorderColor = if (eInkMode) colorScheme.outline else Color.Transparent
     val progressTextColor = colorScheme.onSurfaceVariant
     Row(
@@ -2197,36 +2234,6 @@ internal fun selectedBookProfileId(
     bookProfileId: String?,
     profileState: ProfileState,
 ): String? = bookProfileId?.takeIf { profileState.profileById(it) != null }
-
-@Composable
-private fun EmptyBooksView(
-    onImport: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    Column(
-        modifier = modifier.padding(28.dp),
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(
-            text = stringResource(R.string.bookshelf_empty_title),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = stringResource(R.string.bookshelf_empty_message),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(24.dp))
-        Row(Modifier.fillMaxWidth()) {
-            Button(onClick = onImport, enabled = enabled) {
-                Text(stringResource(R.string.bookshelf_import_epub))
-            }
-        }
-    }
-}
 
 @Composable
 private fun ChevronRightGlyph(color: Color, modifier: Modifier = Modifier) {

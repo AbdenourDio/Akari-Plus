@@ -104,7 +104,7 @@ data class ProcessExitDiagnosticsReport(
         nonfatalLabels: NonfatalDiagnosticsLabels? = null,
         buildCommitLabel: String? = null,
     ): String = buildString {
-        appendLine("Hoshi Diagnostics")
+        appendLine("Akari Plus Diagnostics")
         appendLine("Current environment")
         appendLine("Package: $packageName")
         appendLine("Version: $versionName ($versionCode)")
@@ -286,7 +286,7 @@ internal fun saveCapturedCrashDiagnostic(
     val file = File(diagnosticsDir, "crash-$timestampMillis.txt")
     file.writeText(
         buildString {
-            appendLine("Captured Hoshi crash")
+            appendLine("Captured app crash")
             appendLine(environment.reportText())
             appendLine()
             appendLine("Time: ${Instant.ofEpochMilli(timestampMillis)}")
