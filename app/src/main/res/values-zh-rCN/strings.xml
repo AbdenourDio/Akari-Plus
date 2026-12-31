@@ -1327,27 +1327,14 @@
     <string name="about_android_project">Akari Plus</string>
     <string name="about_original_project">Hoshi Reader Android</string>
     <string name="about_ios_project">Hoshi Reader iOS</string>
-    <string name="about_support">捐赠</string>
-    <string name="about_support_footer">Akari Plus 基于 Hoshi Reader Android 开发。欢迎支持原作者。</string>
-    <string name="about_sponsors">GitHub Sponsors</string>
-    <string name="about_kofi">Ko-fi</string>
-    <string name="about_wechat">微信赞赏</string>
-    <string name="about_wechat_hint">保存图片后，可在微信扫一扫中从相册选择赞赏码。</string>
-    <string name="about_save_image">保存到相册</string>
-    <string name="about_image_saving">正在保存…</string>
-    <string name="about_save_image_failed">无法保存赞赏码。</string>
     <string name="about_open_link_failed">无法打开链接。</string>
     <string name="about_dependencies">依赖</string>
     <string name="about_attribution">致谢</string>
     <string name="about_scan_storage">扫描存储</string>
     <string name="about_download_stable">下载正式版</string>
     <string name="about_install_stable">安装正式版</string>
-    <string name="about_gallery_permission_needed">此 Android 版本需要存储权限才能将图片保存到相册。</string>
-    <string name="about_image_load_failed">无法显示赞赏码。</string>
-    <string name="about_desktop_project">Hoshi Reader Desktop</string>
     <string name="about_star_project">喜欢这个项目的话，欢迎在 GitHub 点个 Star。</string>
     <string name="license_android_sdk">Android SDK 许可协议</string>
-    <string name="about_related_projects">友情链接</string>
     <string name="sync_transfer_concurrency" comment="Drive file transfer queue">同时传输的书籍数</string>
     <string name="sync_upload_speed" comment="Drive file transfer queue">上传：%1$s</string>
     <string name="sync_download_speed" comment="Drive file transfer queue">下载：%1$s</string>

@@ -739,9 +739,9 @@
             text-orientation: mixed;
             color-scheme: light;
             background: #fff;
-            border: 1px solid rgba(120, 120, 128, 0.36);
-            border-radius: 10px;
-            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.22);
+            border: 1px solid #dfddd6;
+            border-radius: 20px;
+            box-shadow: 0 14px 40px rgba(22, 24, 29, 0.2);
             visibility: hidden;
             opacity: 0;
             pointer-events: none;
@@ -770,9 +770,9 @@
         }
         #${LAYER_ID} .hoshi-reader-popup-shell[data-dark-mode="true"] {
             color-scheme: dark;
-            background: #000;
-            border-color: rgba(255, 255, 255, 0.34);
-            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.44);
+            background: #161a21;
+            border-color: #2a303a;
+            box-shadow: 0 16px 44px rgba(4, 5, 7, 0.62);
         }
         #${LAYER_ID} .hoshi-reader-popup-shell[data-e-ink-mode="true"] {
             border-radius: 0;
@@ -780,6 +780,8 @@
             border-color: #000;
         }
         #${LAYER_ID} .hoshi-reader-popup-shell[data-dark-mode="true"][data-e-ink-mode="true"] {
+            background: #000;
+            box-shadow: none;
             border-color: #fff;
         }
         #${LAYER_ID} .hoshi-reader-popup-shell[data-popup-id="dictionary-search-root"] {
@@ -805,8 +807,8 @@
             display: flex;
             align-items: center;
             padding: 0 8px;
-            border-bottom: 1px solid rgba(120, 120, 128, 0.36);
-            color: rgba(60, 60, 67, 0.86);
+            border-bottom: 1px solid #dfddd6;
+            color: #16181d;
             background: inherit;
         }
         #${LAYER_ID} .hoshi-reader-popup-sasayaki-bar {
@@ -820,8 +822,8 @@
             flex: 1 1 auto;
         }
         #${LAYER_ID} .hoshi-reader-popup-shell[data-dark-mode="true"] .hoshi-reader-popup-bar {
-            color: rgba(255, 255, 255, 0.92);
-            border-bottom-color: rgba(255, 255, 255, 0.34);
+            color: #ecedef;
+            border-bottom-color: #2a303a;
         }
         #${LAYER_ID} .hoshi-reader-popup-control {
             display: block;

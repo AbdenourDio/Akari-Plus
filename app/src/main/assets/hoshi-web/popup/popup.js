@@ -1411,6 +1411,25 @@ function createFrequencyGroup(freqGroup) {
     ]);
 }
 
+const VISIBLE_FREQUENCIES = 3;
+
+// Many frequency dictionaries can push the meaning out of the popup. The rest are one tap away.
+function limitFrequencyGroups(row, groups) {
+    // A button that hides a single label saves no space.
+    if (groups.length <= VISIBLE_FREQUENCIES + 1) return;
+    const rest = groups.slice(VISIBLE_FREQUENCIES);
+    rest.forEach(group => { group.hidden = true; });
+    const more = el('button', { className: 'frequency-more', textContent: `+${rest.length}` });
+    more.type = 'button';
+    more.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        rest.forEach(group => { group.hidden = false; });
+        more.remove();
+    });
+    row.appendChild(more);
+}
+
 function createHarmonicFrequencyTag(frequencies) {
     const rank = getFrequencyHarmonicRank(frequencies);
     return el('span', { className: 'frequency-group harmonic-frequency' }, [
@@ -1652,7 +1671,9 @@ function createTags(entry) {
             container.appendChild(normalRow);
         } else {
             const freqContainer = el('div', { className: 'tag-row' });
-            frequencies.forEach(freq => freqContainer.appendChild(createFrequencyGroup(freq)));
+            const groups = frequencies.map(createFrequencyGroup);
+            groups.forEach(group => freqContainer.appendChild(group));
+            limitFrequencyGroups(freqContainer, groups);
             container.appendChild(freqContainer);
         }
     }
@@ -2257,13 +2278,38 @@ function createEntryHeader(entry, idx) {
         buttonsContainer.appendChild(createButtonSlot('audio', idx));
     }
 
-    if (window.aiExplainEnabled) {
+    // The first word has the full-width key below its header.
+    if (window.aiExplainEnabled && idx > 0) {
         buttonsContainer.appendChild(createButtonSlot('ai', idx));
     }
 
     header.appendChild(buttonsContainer);
 
     return header;
+}
+
+function createAiKey(entryIndex) {
+    const key = el('button', { className: 'ai-key' }, [
+        el('span', { className: 'ai-key-star' }),
+        el('span', { className: 'ai-key-label', textContent: window.aiExplainButtonText || 'Explain in this sentence' }),
+    ]);
+    key.type = 'button';
+    key.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        explainEntryAtIndex(entryIndex, key);
+    });
+    return key;
+}
+
+// The key gives way to its answer and comes back when the request can be retried.
+function setAiTriggerBusy(trigger, busy, answered = false) {
+    if (trigger.className === 'ai-key') {
+        trigger.hidden = busy || answered;
+        trigger.disabled = busy;
+    } else {
+        updateButtonSlot(trigger, { enabled: !busy });
+    }
 }
 
 // Contextual AI explanation shown under an entry header. Native code adds the sentence and book title.
@@ -2285,11 +2331,14 @@ async function explainEntryAtIndex(entryIndex, slot) {
     }
     box.hidden = false;
     box.dataset.state = 'loading';
-    box.replaceChildren(el('div', {
-        className: 'ai-explanation-status',
-        textContent: window.aiExplainLoadingText || 'Asking Gemini…'
-    }));
-    updateButtonSlot(slot, { enabled: false });
+    box.replaceChildren(
+        el('div', {
+            className: 'ai-explanation-status',
+            textContent: window.aiExplainLoadingText || 'Reading the sentence…'
+        }),
+        el('div', { className: 'ai-explanation-think' }, [el('i'), el('i'), el('i')])
+    );
+    setAiTriggerBusy(slot, true);
 
     let reply = null;
     try {
@@ -2301,7 +2350,7 @@ async function explainEntryAtIndex(entryIndex, slot) {
     } catch (e) {
         reply = { ok: false, error: String(e?.message || e) };
     }
-    updateButtonSlot(slot, { enabled: true });
+    setAiTriggerBusy(slot, false, Boolean(reply?.ok && reply.text));
 
     if (reply?.ok && reply.text) {
         box.dataset.state = 'done';
@@ -2927,6 +2976,9 @@ window.renderPopup = function(waitForHostReveal = false) {
                     'data-entry-index': idx,
                 });
                 entryDiv.appendChild(createEntryHeader(entry, idx));
+                if (window.aiExplainEnabled && idx === 0) {
+                    entryDiv.appendChild(createAiKey(idx));
+                }
 
                 if (window.audioEnableAutoplay && window.audioSources?.length && idx === 0) {
                     playEntryAudio(idx);

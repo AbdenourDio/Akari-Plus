@@ -15,6 +15,7 @@ Release notes for v1.4.0 and earlier are in [CHANGELOG_ARCHIVE.md](CHANGELOG_ARC
 
 - The app is now Akari Plus (`io.github.abdenourdio.reader`) with a new gold star icon, installs alongside the original Hoshi Reader, and offers updates from its own GitHub releases.
 - New night and day colors with a gold accent across the app, the reader and dictionary popups; choose wallpaper or custom colors in **Display** if you prefer them.
+- The dictionary popup has a new layout, shows the first three frequencies with the rest one tap away, and puts the AI explanation in a full-width button under the word.
 - The Light and Dark reader pages use warmer paper and ink tones.
 - **Library** shows three books per row on phones, and adding books opens a sheet that explains each choice.
 - **Settings** groups its pages by reading, lookup and app, with sync at the top.

@@ -90,10 +90,6 @@ See [docs/CHANGELOG.md](docs/CHANGELOG.md) for released changes and work under U
 
 Submit ideas and describe your reading use case in this repository's [Issues](https://github.com/AbdenourDio/E-Reader/issues).
 
-## Support Development
-
-To support the author of Hoshi Reader Android, use [GitHub Sponsors](https://github.com/sponsors/HuangAntimony) or [Ko-fi](https://ko-fi.com/huangantimony).
-
 ## Privacy And Data
 
 Akari Plus stores imported books, dictionaries, fonts, audiobook data, reading progress, highlights, statistics, and settings locally in app storage.

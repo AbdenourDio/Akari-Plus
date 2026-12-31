@@ -44,6 +44,9 @@ private val dependencies = listOf(
     AboutCredit(R.string.credit_ffmpeg, R.string.license_lgpl21, "https://ffmpeg.org/"),
 )
 private val attribution = listOf(
+    // This app is a fork, so its GPL notices must stay reachable.
+    AboutCredit(R.string.about_original_project, R.string.license_gpl3, "https://github.com/HuangAntimony/Hoshi-Reader-Android"),
+    AboutCredit(R.string.about_ios_project, R.string.license_gpl3, "https://github.com/Manhhao/Hoshi-Reader"),
     AboutCredit(R.string.credit_yomitan, R.string.license_gpl3, "https://github.com/yomidevs/yomitan"),
     AboutCredit(R.string.credit_ankidroid, R.string.license_gpl3, "https://github.com/ankidroid/Anki-Android"),
     AboutCredit(R.string.credit_ankiconnect, R.string.license_gpl3, "https://github.com/KamWithK/AnkiconnectAndroid"),

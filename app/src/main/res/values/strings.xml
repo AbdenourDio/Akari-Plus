@@ -1354,15 +1354,6 @@
     <string name="about_android_project">Akari Plus</string>
     <string name="about_original_project">Hoshi Reader Android</string>
     <string name="about_ios_project">Hoshi Reader iOS</string>
-    <string name="about_support">Donate</string>
-    <string name="about_support_footer">Akari Plus is built on Hoshi Reader Android. Consider supporting its author.</string>
-    <string name="about_sponsors">GitHub Sponsors</string>
-    <string name="about_kofi">Ko-fi</string>
-    <string name="about_wechat">WeChat appreciation</string>
-    <string name="about_wechat_hint">Save this image and select it in WeChat Scan to support development.</string>
-    <string name="about_save_image">Save to gallery</string>
-    <string name="about_image_saving">Saving…</string>
-    <string name="about_save_image_failed">Unable to save the appreciation code.</string>
     <string name="about_open_link_failed">Unable to open the link.</string>
     <string name="about_dependencies">Dependencies</string>
     <string name="about_attribution">Acknowledgements</string>
@@ -1388,9 +1379,6 @@
     <string name="credit_okhttp" translatable="false">OkHttp</string>
     <string name="credit_jsoup" translatable="false">jsoup</string>
     <string name="license_apache2" translatable="false">Apache-2.0</string>
-    <string name="about_gallery_permission_needed">Allow storage access to save this image to the gallery on this Android version.</string>
-    <string name="about_image_load_failed">Unable to display the appreciation code.</string>
-    <string name="about_desktop_project">Hoshi Reader Desktop</string>
     <string name="about_star_project">If you like this project, consider giving it a star on GitHub.</string>
     <string name="credit_rbook" translatable="false">rbook</string>
     <string name="credit_uniffi" translatable="false">UniFFI</string>
@@ -1420,7 +1408,6 @@
     <string name="credit_jiten" translatable="false">Jiten</string>
     <string name="credit_kanji_stroke_order" translatable="false">Kanji Stroke Order Font</string>
     <string name="license_cc_by_sa4" translatable="false">CC-BY-SA-4.0</string>
-    <string name="about_related_projects">Related projects</string>
     <string name="sync_transfer_concurrency" comment="Drive file transfer queue">Simultaneous book transfers</string>
     <string name="sync_upload_speed" comment="Drive file transfer queue">Upload: %1$s</string>
     <string name="sync_download_speed" comment="Drive file transfer queue">Download: %1$s</string>
@@ -1489,8 +1476,8 @@
     <string name="ai_privacy_note">When you tap the AI button, the word, its sentence and the book title are sent to Google\'s Gemini API using your key.</string>
     <string name="ai_settings_save_failed">Couldn\'t save AI settings.</string>
     <string name="ai_operation_explain">AI explanation</string>
-    <string name="ai_popup_button">Explain in context</string>
-    <string name="ai_popup_loading">Asking Gemini…</string>
+    <string name="ai_popup_button">Explain in this sentence</string>
+    <string name="ai_popup_loading">Reading the sentence…</string>
     <string name="ai_error_missing_key">Add your Gemini API key in Settings → Advanced → AI Explanations.</string>
     <string name="ai_error_unreadable_key">The saved API key can\'t be read on this device. Enter it again in AI Explanations settings.</string>
     <string name="ai_error_invalid_key">Gemini rejected the API key. Check it in AI Explanations settings.</string>

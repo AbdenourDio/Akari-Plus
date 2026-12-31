@@ -17,7 +17,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -29,6 +32,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import moe.antimony.hoshi.ui.HoshiSettleEasing
+import moe.antimony.hoshi.ui.theme.hoshiSurfaces
 import kotlin.math.roundToInt
 
 internal data class CoverFlight(val bookId: String, val cover: BookCoverSource, val from: Rect)
@@ -75,19 +79,33 @@ internal class CoverPosition {
     fun bounds(): Rect? = coordinates?.takeIf { it.isAttached }?.boundsInRoot()
 }
 
-/** Drawn above the shell. The reader loads underneath and appears as the cover fades. */
+/** Covers are often small images, so the flight enlarges them only a little and keeps their shape. */
+internal fun coverFlightTarget(from: Rect, screen: Rect): Rect {
+    val scale = minOf(MaxCoverGrowth, screen.width * 0.6f / from.width, screen.height * 0.6f / from.height)
+    val width = from.width * scale
+    val height = from.height * scale
+    return Rect(Offset(screen.center.x - width / 2, screen.center.y - height / 2), Size(width, height))
+}
+
+/** Drawn above the shell. The page color hides the library while the reader loads underneath. */
 @Composable
 internal fun CoverFlightOverlay(flights: CoverFlights) {
     val flight = flights.current ?: return
     key(flight) {
         val travel = remember { Animatable(0f) }
         val cover = remember { Animatable(1f) }
+        val page = hoshiSurfaces.page
         LaunchedEffect(Unit) {
             travel.animateTo(1f, tween(FlightMillis, easing = HoshiSettleEasing))
             cover.animateTo(0f, tween(RevealMillis, easing = LinearEasing))
             flights.finish(flight)
         }
-        Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxSize().drawBehind {
+                // Quick at the start, or the loading reader shows through before the cover has moved.
+                drawRect(page, alpha = (travel.value * 8f).coerceAtMost(1f) * cover.value)
+            },
+        ) {
             AsyncImage(
                 model = flight.cover,
                 contentDescription = null,
@@ -95,7 +113,7 @@ internal fun CoverFlightOverlay(flights: CoverFlights) {
                 modifier = Modifier
                     .layout { measurable, constraints ->
                         val screen = Rect(0f, 0f, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
-                        val frame = lerp(flight.from, screen, travel.value)
+                        val frame = lerp(flight.from, coverFlightTarget(flight.from, screen), travel.value)
                         val placeable = measurable.measure(
                             Constraints.fixed(
                                 frame.width.roundToInt().coerceAtLeast(1),
@@ -109,12 +127,13 @@ internal fun CoverFlightOverlay(flights: CoverFlights) {
                     .graphicsLayer {
                         alpha = cover.value
                         clip = true
-                        shape = RoundedCornerShape((10f * (1f - travel.value)).dp)
+                        shape = RoundedCornerShape(10.dp)
                     },
             )
         }
     }
 }
 
-private const val FlightMillis = 520
-private const val RevealMillis = 260
+private const val FlightMillis = 340
+private const val RevealMillis = 200
+private const val MaxCoverGrowth = 1.35f

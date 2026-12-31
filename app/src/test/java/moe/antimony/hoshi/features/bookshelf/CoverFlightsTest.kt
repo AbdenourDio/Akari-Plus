@@ -52,6 +52,18 @@ class CoverFlightsTest {
     }
 
     @Test
+    fun flightKeepsTheCoverShapeAndNeverEnlargesItMuch() {
+        val screen = Rect(0f, 0f, 1080f, 2400f)
+        val target = coverFlightTarget(Rect(40f, 900f, 340f, 1350f), screen)
+        assertEquals(300f / 450f, target.width / target.height, 0.001f)
+        assertEquals(405f, target.width, 0.5f)
+        assertEquals(screen.center.x, target.center.x, 0.5f)
+        assertEquals(screen.center.y, target.center.y, 0.5f)
+        // A short landscape window limits the height instead.
+        assertEquals(360f, coverFlightTarget(Rect(0f, 0f, 300f, 450f), Rect(0f, 0f, 1200f, 600f)).height, 0.5f)
+    }
+
+    @Test
     fun finishingAnOlderFlightKeepsTheNewOne() {
         flights.prepare("a", cover, bounds)
         flights.start("a", motion = true)

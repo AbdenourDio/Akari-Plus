@@ -32,7 +32,7 @@ body {
 
 body {
     overflow-x: hidden;
-    padding: 0 10px;
+    padding: 0 16px;
 }
 
 #search-text {
@@ -53,13 +53,14 @@ body {
 }
 
 .entry {
-    padding: 4px 0;
+    padding: 8px 0 16px;
 }
 
 .entry-header {
     display: flex;
-    align-items: center;
-    padding-top: 4px;
+    align-items: flex-end;
+    gap: 10px;
+    padding-top: 6px;
 }
 
 .expression-scroll {
@@ -73,7 +74,11 @@ body {
 }
 
 .expression {
-    font-size: 28px;
+    font-family: "Noto Serif CJK JP", "Noto Serif JP", serif, var(--hoshi-content-font-family, sans-serif);
+    /* Popups beside vertical text are narrow, and short words should stay on one line. */
+    font-size: clamp(24px, 9.5vw, 32px);
+    font-weight: 600;
+    line-height: 1.2;
 }
 
 .expression-scroll .expression {
@@ -82,7 +87,10 @@ body {
 }
 
 .expression rt {
+    color: var(--text-color-light1);
+    font-family: var(--hoshi-content-font-family, sans-serif);
     font-size: 13px;
+    font-weight: 400;
     -webkit-user-select: none;
 }
 
@@ -125,8 +133,8 @@ body {
     display: flex;
     align-items: center;
     flex-shrink: 0;
-    width: 28px;
-    height: 28px;
+    width: 38px;
+    height: 38px;
 }
 
 .anki-format-actions[data-notes-placement="leading"] {
@@ -161,6 +169,19 @@ button.button-slot {
     -webkit-tap-highlight-color: transparent;
 }
 
+button.button-slot:not([data-kind="notes"]) {
+    width: 38px;
+    height: 38px;
+    padding: 9px;
+    border-radius: 12px;
+    background: var(--background-color-dark1);
+}
+
+button.button-slot[data-kind="ai"] {
+    color: var(--hoshi-star-color);
+    background: var(--hoshi-star-surface);
+}
+
 button.button-slot:not(:disabled):active {
     background: rgba(128, 128, 128, 0.16);
 }
@@ -189,14 +210,52 @@ button.button-slot:disabled {
     transform: scale(0.76);
 }
 
+.ai-key {
+    appearance: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 50px;
+    margin: 14px 0 0;
+    padding: 8px 16px;
+    border: 1px solid var(--hoshi-star-border, currentColor);
+    border-radius: 16px;
+    background: var(--hoshi-star-surface, transparent);
+    color: var(--text-color);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    text-align: left;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.ai-key[hidden] {
+    display: none;
+}
+
+.ai-key:active {
+    transform: scale(0.98);
+}
+
+.ai-key-star {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    background: var(--hoshi-star-color, currentColor);
+    clip-path: path("M10 0c.5 5.2 4.8 9.5 10 10-5.2.5-9.5 4.8-10 10-.5-5.2-4.8-9.5-10-10 5.2-.5 9.5-4.8 10-10z");
+}
+
 .ai-explanation {
-    margin: 8px 0 10px;
-    padding: 12px 14px;
-    border: 1px solid transparent;
-    border-radius: 14px;
+    margin: 14px 0 0;
+    padding: 14px 16px;
+    border: 1px solid var(--hoshi-star-border, transparent);
+    border-radius: 16px;
     background: var(--hoshi-star-surface, rgba(128, 128, 128, 0.1));
-    font-size: 0.95em;
-    line-height: 1.5;
+    font-size: 14.5px;
+    line-height: 1.55;
     overflow-wrap: anywhere;
     animation: hoshi-settle 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -206,7 +265,7 @@ button.button-slot:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .ai-explanation { animation: none; }
+    .ai-explanation, .ai-explanation-think i { animation: none; }
 }
 
 .ai-explanation[hidden] {
@@ -214,7 +273,23 @@ button.button-slot:disabled {
 }
 
 .ai-explanation-line + .ai-explanation-line {
-    margin-top: 4px;
+    margin-top: 10px;
+}
+
+.ai-explanation-think i {
+    display: block;
+    height: 9px;
+    margin-top: 9px;
+    border-radius: 5px;
+    background: var(--hoshi-star-border, currentColor);
+    animation: hoshi-pulse 1200ms ease-in-out infinite;
+}
+
+.ai-explanation-think i:nth-child(2) { width: 78%; animation-delay: 150ms; }
+.ai-explanation-think i:nth-child(3) { width: 90%; animation-delay: 300ms; }
+
+@keyframes hoshi-pulse {
+    50% { opacity: 0.35; }
 }
 
 .ai-explanation-label {
@@ -223,7 +298,8 @@ button.button-slot:disabled {
 }
 
 .ai-explanation-status {
-    opacity: 0.7;
+    font-size: 13px;
+    font-weight: 700;
 }
 
 .ai-explanation-error {
@@ -292,65 +368,84 @@ html[data-hoshi-color-scheme="dark"] .ai-explanation-error {
 }
 
 .entry-tags {
-    margin-top: -4px;
+    margin-top: 12px;
     -webkit-user-select: none;
 }
 
 .tag-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 2px;
-    margin-top: 3px;
-    line-height: 1;
+    gap: 6px;
+    margin-top: 6px;
+    line-height: 1.2;
 }
 
 .deinflection-tag {
-    font-size: 11px;
-    padding: 2px 4px;
-    margin-right: 2px;
-    background-color: rgba(128, 128, 128, 0.2);
-    border-radius: 6px;
-    color: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 8px;
+    background-color: var(--background-color-dark1);
+    border-radius: 7px;
+    color: var(--text-color-light1);
 }
 
 .expr-tag {
-    font-size: 11px;
-    padding: 2px 4px;
-    margin-right: 2px;
-    background-color: var(--expr-tag-color, rgba(120, 140, 160, 0.22));
-    border-radius: 6px;
+    font-size: 11.5px;
+    padding: 4px 8px;
+    background-color: var(--expr-tag-color, var(--background-color-dark1));
+    border-radius: 7px;
     color: var(--expr-tag-text-color, inherit);
     -webkit-user-select: text;
 }
 
-.frequency-group {
+.frequency-group,
+.frequency-more {
     display: inline-flex;
-    font-size: 11px;
-    border: 1px solid var(--freq-tag-color, #77aaeb);
-    border-radius: 6px;
+    max-width: 100%;
+    font-size: 11.5px;
+    border: 0;
+    border-radius: 7px;
+    background: var(--background-color-dark1);
     overflow: hidden;
 }
 
+.frequency-group[hidden] {
+    display: none;
+}
+
+.frequency-more {
+    appearance: none;
+    padding: 4px 10px;
+    color: var(--text-color-light1);
+    font-family: inherit;
+    font-weight: 700;
+    line-height: inherit;
+}
+
 .frequency-dict-label {
-    display: flex;
-    align-items: center;
-    background-color: var(--freq-tag-color, #77aaeb);
-    color: #fff;
-    padding: 4px 4px;
+    min-width: 0;
+    max-width: 11em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background-color: var(--freq-tag-color, transparent);
+    color: var(--text-color-light1);
+    padding: 4px 0 4px 8px;
 }
 
 .frequency-values {
-    padding: 4px 4px;
+    padding: 4px 8px 4px 6px;
+    font-weight: 700;
 }
 
 hr {
     border: none;
-    border-top: 1px solid rgba(128, 128, 128, 0.4);
+    border-top: 1px solid var(--medium-border-color);
     margin: 0;
 }
 
 a {
-    color: rgba(66, 108, 245, 1);
+    color: var(--link-color);
 }
 
 .gloss-image-container {
@@ -436,7 +531,9 @@ a {
 
 .glossary-group {
     position: relative;
-    margin-top: 5px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--light-border-color);
 }
 
 .glossary-group > summary {
@@ -459,9 +556,9 @@ a {
 
 .glossary-group > div[data-dictionary] {
     display: block;
-    font-size: 14px;
-    line-height: 1.4;
-    padding-top: 2px;
+    font-size: 14.5px;
+    line-height: 1.5;
+    padding-top: 6px;
 }
 
 .glossary-group > div[data-dictionary] > ol {
@@ -486,10 +583,12 @@ a {
 }
 
 .glossary-group > div[data-dictionary] .glossary-tag {
-    font-size: 10px;
-    padding: 2px 4px;
-    background-color: rgba(128, 128, 128, 0.2);
-    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 8px;
+    background-color: var(--background-color-dark1);
+    border-radius: 7px;
+    color: var(--text-color-light1);
     line-height: 1;
 }
 
@@ -519,20 +618,21 @@ a {
 }
 
 .glossary-content {
-    font-size: 15px;
-    padding: 0 8px;
+    font-size: 16px;
+    padding: 0;
 }
 
 .dict-label {
-    font-size: 10px;
-    opacity: 0.7;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-color-light1);
     display: block;
     -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
 }
 
 .dict-label.selected > .dict-name {
-    font-weight: bold;
+    color: var(--accent-color);
 }
 
 .overlay {
@@ -569,10 +669,12 @@ a {
 
 .pitch-dict-label {
     display: inline-block;
-    background-color: var(--pitch-tag-color, #94a6eb);
-    color: #fff;
-    padding: 2px 4px;
-    border-radius: 6px;
+    background-color: var(--pitch-tag-color, var(--background-color-dark1));
+    color: var(--text-color-light1);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 7px;
     white-space: nowrap;
 }
 

@@ -61,7 +61,6 @@ internal fun AboutScreen(
     val actionsModel: AboutActionsViewModel = hiltViewModel()
     val openLink = rememberAboutLinkOpener(actionsModel)
     AboutActionErrors(actionsModel)
-    AboutSupportEffects(actionsModel)
     val previewModel: PreviewUpdateViewModel = hiltViewModel()
     PreviewUpdateEffects(previewModel)
     val context = LocalContext.current
@@ -249,14 +248,6 @@ internal fun AboutScreen(
                     AboutLinkRow(stringResource(R.string.settings_report_issue), "$GitHubRepositoryUrl/issues", openLink)
                 }
             }
-            item {
-                SettingsSection(title = stringResource(R.string.about_related_projects)) {
-                    AboutLinkRow(stringResource(R.string.about_original_project), "https://github.com/HuangAntimony/Hoshi-Reader-Android", openLink)
-                    AboutLinkRow(stringResource(R.string.about_ios_project), "https://github.com/Manhhao/Hoshi-Reader", openLink)
-                    AboutLinkRow(stringResource(R.string.about_desktop_project), "https://github.com/Manhhao/Hoshi-Reader-Desktop", openLink)
-                }
-            }
-            item { AboutSupportSection(actionsModel, openLink) }
             item {
                 SettingsSection(title = stringResource(R.string.about_storage_cleanup)) {
                     AboutRow(stringResource(R.string.about_scan_storage),

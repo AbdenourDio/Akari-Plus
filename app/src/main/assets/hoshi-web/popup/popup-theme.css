@@ -25,6 +25,7 @@
         --accent-color: #7a5200;
         --hoshi-star-color: #7a5200;
         --hoshi-star-surface: rgba(242, 193, 78, 0.2);
+        --hoshi-star-border: rgba(204, 148, 22, 0.55);
         --hoshi-lit-word: rgba(242, 193, 78, 0.5);
         --link-color: var(--accent-color);
         --headword-reading-text-color: var(--text-color);
@@ -59,6 +60,7 @@
         --accent-color: #f2c14e;
         --hoshi-star-color: #f2c14e;
         --hoshi-star-surface: rgba(242, 193, 78, 0.12);
+        --hoshi-star-border: rgba(242, 193, 78, 0.42);
         --hoshi-lit-word: rgba(242, 193, 78, 0.34);
         --link-color: var(--accent-color);
         --headword-reading-text-color: var(--text-color);
@@ -98,6 +100,7 @@ html[data-hoshi-eink-mode="true"] body {
     --accent-color: var(--text-color);
     --hoshi-star-color: var(--text-color);
     --hoshi-star-surface: transparent;
+    --hoshi-star-border: var(--text-color);
     --hoshi-lit-word: transparent;
     --light-border-color: var(--text-color);
     --medium-border-color: var(--text-color);
@@ -124,9 +127,20 @@ html[data-hoshi-eink-mode="true"] ::highlight(hoshi-selection) {
     text-underline-offset: 2px;
 }
 
-html[data-hoshi-eink-mode="true"] .ai-explanation {
+html[data-hoshi-eink-mode="true"] .ai-key,
+html[data-hoshi-eink-mode="true"] .ai-explanation,
+html[data-hoshi-eink-mode="true"] .frequency-more {
     border: 1px solid currentColor;
     border-radius: 0;
+}
+
+html[data-hoshi-eink-mode="true"] .ai-key:active {
+    transform: none;
+}
+
+/* A selected dictionary cannot rely on the accent color. */
+html[data-hoshi-eink-mode="true"] .dict-label.selected > .dict-name {
+    text-decoration: underline;
 }
 
 html[data-hoshi-eink-mode="true"] .deinflection-tag,

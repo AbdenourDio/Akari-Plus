@@ -95,19 +95,6 @@ App 交互指南可以参考这篇 Hoshi Reader iOS 使用文档：[Hoshi Reader
 
 请在本仓库的 [Issues](https://github.com/AbdenourDio/E-Reader/issues) 提出建议，并描述你的阅读场景。
 
-## 支持开发
-
-欢迎支持 Hoshi Reader Android 的作者： [GitHub Sponsors](https://github.com/sponsors/HuangAntimony)、[Ko-fi](https://ko-fi.com/huangantimony) 或微信赞赏。
-
-<details>
-<summary>微信赞赏</summary>
-
-使用微信扫一扫，或保存图片后在扫一扫中从相册选择。
-
-<img src="app/src/main/assets/wechat_support.png" alt="微信赞赏码" width="320">
-
-</details>
-
 ## 隐私与数据
 
 Akari Plus 会把导入的书籍、辞典、字体、有声书数据、阅读进度、高亮、统计和设置保存在 App 本地存储中。
