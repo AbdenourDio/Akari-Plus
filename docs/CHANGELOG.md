@@ -5,6 +5,12 @@ Release notes for v1.4.0 and earlier are in [CHANGELOG_ARCHIVE.md](CHANGELOG_ARC
 
 ## [Unreleased]
 
+### Fixed
+
+- AI explanations now recognize Chinese, English and Korean books instead of treating every text as Japanese.
+
+## [v1.7.1] - 2026-12-31
+
 ### Added
 
 - Tap the new AI button on a dictionary entry to have Google Gemini explain what the word means in its sentence, with your own Gemini API key, model and explanation language set in Settings → AI Explanations.

@@ -4,8 +4,8 @@
 
 ![Platform](https://img.shields.io/badge/platform-Android-lightgrey)
 ![License](https://img.shields.io/badge/license-GPLv3-blue)
-[![Download](https://img.shields.io/github/downloads/AbdenourDio/E-Reader/total?label=download)](https://github.com/AbdenourDio/E-Reader/releases)
-[![Latest download](https://img.shields.io/github/downloads/AbdenourDio/E-Reader/latest/total?label=latest%20download)](https://github.com/AbdenourDio/E-Reader/releases/latest)
+[![Download](https://img.shields.io/github/downloads/AbdenourDio/Akari-Plus/total?label=download)](https://github.com/AbdenourDio/Akari-Plus/releases)
+[![Latest download](https://img.shields.io/github/downloads/AbdenourDio/Akari-Plus/latest/total?label=latest%20download)](https://github.com/AbdenourDio/Akari-Plus/releases/latest)
 
 **English** | [简体中文](README.zh-CN.md)
 
@@ -77,7 +77,7 @@ Akari Plus is built on [Hoshi Reader Android](https://github.com/HuangAntimony/H
 
 ## Download Akari Plus APK
 
-Download the latest Akari Plus APK from [GitHub Releases](https://github.com/AbdenourDio/E-Reader/releases/latest).
+Download the latest Akari Plus APK from [GitHub Releases](https://github.com/AbdenourDio/Akari-Plus/releases/latest).
 
 Akari Plus requires Android 8.0 or later.
 
@@ -88,7 +88,7 @@ See [docs/CHANGELOG.md](docs/CHANGELOG.md) for released changes and work under U
 
 ## Feature Requests
 
-Submit ideas and describe your reading use case in this repository's [Issues](https://github.com/AbdenourDio/E-Reader/issues).
+Submit ideas and describe your reading use case in this repository's [Issues](https://github.com/AbdenourDio/Akari-Plus/issues).
 
 ## Privacy And Data
 

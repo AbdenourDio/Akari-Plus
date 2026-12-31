@@ -4,8 +4,8 @@
 
 ![Platform](https://img.shields.io/badge/platform-Android-lightgrey)
 ![License](https://img.shields.io/badge/license-GPLv3-blue)
-[![Download](https://img.shields.io/github/downloads/AbdenourDio/E-Reader/total?label=download)](https://github.com/AbdenourDio/E-Reader/releases)
-[![Latest download](https://img.shields.io/github/downloads/AbdenourDio/E-Reader/latest/total?label=latest%20download)](https://github.com/AbdenourDio/E-Reader/releases/latest)
+[![Download](https://img.shields.io/github/downloads/AbdenourDio/Akari-Plus/total?label=download)](https://github.com/AbdenourDio/Akari-Plus/releases)
+[![Latest download](https://img.shields.io/github/downloads/AbdenourDio/Akari-Plus/latest/total?label=latest%20download)](https://github.com/AbdenourDio/Akari-Plus/releases/latest)
 
 [English](README.md) | **简体中文**
 
@@ -77,7 +77,7 @@ Akari Plus 基于 HuangAntimony 的 [Hoshi Reader Android](https://github.com/Hu
 
 ## 下载 Akari Plus APK
 
-请从 [GitHub Releases](https://github.com/AbdenourDio/E-Reader/releases/latest) 下载最新的 Akari Plus APK。
+请从 [GitHub Releases](https://github.com/AbdenourDio/Akari-Plus/releases/latest) 下载最新的 Akari Plus APK。
 
 Akari Plus 需要 Android 8.0 或更高版本。
 
@@ -93,7 +93,7 @@ App 交互指南可以参考这篇 Hoshi Reader iOS 使用文档：[Hoshi Reader
 
 ## 功能请求
 
-请在本仓库的 [Issues](https://github.com/AbdenourDio/E-Reader/issues) 提出建议，并描述你的阅读场景。
+请在本仓库的 [Issues](https://github.com/AbdenourDio/Akari-Plus/issues) 提出建议，并描述你的阅读场景。
 
 ## 隐私与数据
 

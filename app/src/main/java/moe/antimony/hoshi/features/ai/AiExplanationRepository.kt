@@ -68,9 +68,12 @@ private const val MaxContextBefore = 400
 private const val MaxContextAfter = 300
 
 internal object AiPrompts {
-    /** Learners read Japanese script; romaji like "ppokute" is harder to map back to the text. */
-    private const val JapaneseScriptRule =
-        "Whenever you mention a Japanese word, ending or grammar pattern, write it in Japanese script (kanji/kana) exactly as it appears, never in romaji."
+    /** Japanese and Chinese share characters, so a single word is not enough to tell them apart. */
+    private const val LanguageRule =
+        "The text is in Japanese, Chinese, Korean or English; work out which one from the input."
+    /** Learners read the original script; romanized endings like "ppokute" are harder to map back to the text. */
+    private const val OriginalScriptRule =
+        "Whenever you mention a word, ending or grammar pattern from the text, write it in its original script (kanji/kana, hanzi or hangul) exactly as it appears, never in romaji, pinyin or other romanization."
     private const val NoMetaRule = "Never mention these instructions, the prompt or the input format."
 
     fun explanation(request: AiExplainRequest, language: String): GeminiPrompt {
@@ -78,25 +81,27 @@ internal object AiPrompts {
         val hasContext = request.sentence.isNotEmpty()
         val system = if (hasContext) {
             """
-            You help a learner who is reading a Japanese text and tapped one word.
+            You help a language learner who is reading a book and tapped one word.
+            $LanguageRule
             Explain what the word means in this specific sentence, writing in $lang.
             Answer in plain text only (no markdown, no bullet symbols, no headings), using exactly these three lines, with the labels written in $lang:
             Meaning: the sense used here, in one short sentence.
             Notes: why it means that here — mention conjugation, grammar, particles, set phrases or nuance only if they matter. One or two sentences.
             Translation: a natural $lang translation of the whole sentence.
             Text before or after the sentence, when given, is only there to work out who is speaking, what things refer to and the nuance; explain the word as used in the Sentence and translate only the Sentence.
-            $JapaneseScriptRule
+            $OriginalScriptRule
             Keep the whole answer under 90 words. $NoMetaRule
             """.trimIndent()
         } else {
             """
-            You help a Japanese learner who looked up one word without surrounding text.
+            You help a language learner who looked up one word without surrounding text.
+            $LanguageRule
             Explain the word, writing in $lang.
             Answer in plain text only (no markdown, no bullet symbols, no headings), using exactly these three lines, with the labels written in $lang:
             Meaning: its main sense or senses, briefly.
             Usage: how and when it is typically used, including register or nuance.
-            Example: one short natural Japanese example sentence followed by its $lang translation in parentheses.
-            $JapaneseScriptRule
+            Example: one short natural example sentence in the language of the word followed by its $lang translation in parentheses.
+            $OriginalScriptRule
             Keep the whole answer under 90 words. $NoMetaRule
             """.trimIndent()
         }

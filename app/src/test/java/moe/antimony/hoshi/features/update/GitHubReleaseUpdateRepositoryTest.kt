@@ -225,7 +225,7 @@ class GitHubReleaseUpdateRepositoryTest {
             """
             {
               "tag_name": "v0.3.5",
-              "html_url": "https://github.com/AbdenourDio/E-Reader/releases/tag/v0.3.5",
+              "html_url": "https://github.com/AbdenourDio/Akari-Plus/releases/tag/v0.3.5",
               "assets": [
                 {
                   "name": "Akari-Plus-v0.3.5-arm64-v8a.apk",
@@ -254,14 +254,14 @@ class GitHubReleaseUpdateRepositoryTest {
     fun fallsBackToMirroredLatestReleaseAndPrefersMirroredDownloads() = runBlocking {
         val client = FakeGitHubHttpClient(
             responses = mapOf(
-                "https://ghproxy.vip/https://api.github.com/repos/AbdenourDio/E-Reader/releases/latest" to """
+                "https://ghproxy.vip/https://api.github.com/repos/AbdenourDio/Akari-Plus/releases/latest" to """
                     {
                       "tag_name": "v0.3.5",
-                      "html_url": "https://github.com/AbdenourDio/E-Reader/releases/tag/v0.3.5",
+                      "html_url": "https://github.com/AbdenourDio/Akari-Plus/releases/tag/v0.3.5",
                       "assets": [
                         {
                           "name": "Akari-Plus-v0.3.5-arm64-v8a.apk",
-                          "browser_download_url": "https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk"
+                          "browser_download_url": "https://github.com/AbdenourDio/Akari-Plus/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk"
                         }
                       ]
                     }
@@ -278,15 +278,15 @@ class GitHubReleaseUpdateRepositoryTest {
         assertEquals(
             listOf(
                 GitHubReleaseUpdateRepository.LatestReleaseUrl,
-                "https://ghproxy.vip/https://api.github.com/repos/AbdenourDio/E-Reader/releases/latest",
+                "https://ghproxy.vip/https://api.github.com/repos/AbdenourDio/Akari-Plus/releases/latest",
             ),
             client.requestedUrls.take(2),
         )
         assertEquals(
-            "https://gh-proxy.com/https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk",
+            "https://gh-proxy.com/https://github.com/AbdenourDio/Akari-Plus/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk",
             update.downloadUrl,
         )
-        assertTrue(update.fallbackDownloadUrls.contains("https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk"))
+        assertTrue(update.fallbackDownloadUrls.contains("https://github.com/AbdenourDio/Akari-Plus/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk"))
     }
 
     @Test
@@ -296,11 +296,11 @@ class GitHubReleaseUpdateRepositoryTest {
                 GitHubReleaseUpdateRepository.LatestReleaseUrl to """
                     {
                       "tag_name": "v0.3.5",
-                      "html_url": "https://github.com/AbdenourDio/E-Reader/releases/tag/v0.3.5",
+                      "html_url": "https://github.com/AbdenourDio/Akari-Plus/releases/tag/v0.3.5",
                       "assets": [
                         {
                           "name": "Akari-Plus-v0.3.5-arm64-v8a.apk",
-                          "browser_download_url": "https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk"
+                          "browser_download_url": "https://github.com/AbdenourDio/Akari-Plus/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk"
                         }
                       ]
                     }
@@ -313,10 +313,10 @@ class GitHubReleaseUpdateRepositoryTest {
 
         requireNotNull(update)
         assertEquals(
-            "https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk",
+            "https://github.com/AbdenourDio/Akari-Plus/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk",
             update.downloadUrl,
         )
-        assertTrue(update.fallbackDownloadUrls.contains("https://gh-proxy.com/https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk"))
+        assertTrue(update.fallbackDownloadUrls.contains("https://gh-proxy.com/https://github.com/AbdenourDio/Akari-Plus/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk"))
     }
 
     @Test
@@ -325,21 +325,21 @@ class GitHubReleaseUpdateRepositoryTest {
             versionName = "0.3.5",
             releaseUrl = "https://example.com/releases/tag/v0.3.5",
             assetName = "Akari-Plus-v0.3.5-arm64-v8a.apk",
-            downloadUrl = "https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk",
+            downloadUrl = "https://github.com/AbdenourDio/Akari-Plus/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk",
             fallbackDownloadUrls = listOf(
-                "https://gh-proxy.com/https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk",
-                "https://gh.llkk.cc/https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk",
+                "https://gh-proxy.com/https://github.com/AbdenourDio/Akari-Plus/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk",
+                "https://gh.llkk.cc/https://github.com/AbdenourDio/Akari-Plus/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk",
             ),
             sha256 = null,
         )
 
         assertEquals(update.downloadUrl, update.downloadUrlAfterFailed(null))
         assertEquals(
-            "https://gh-proxy.com/https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk",
+            "https://gh-proxy.com/https://github.com/AbdenourDio/Akari-Plus/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk",
             update.downloadUrlAfterFailed(update.downloadUrl),
         )
         assertEquals(
-            "https://gh.llkk.cc/https://github.com/AbdenourDio/E-Reader/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk",
+            "https://gh.llkk.cc/https://github.com/AbdenourDio/Akari-Plus/releases/download/v0.3.5/Akari-Plus-v0.3.5-arm64-v8a.apk",
             update.downloadUrlAfterFailed(update.fallbackDownloadUrls.first()),
         )
     }

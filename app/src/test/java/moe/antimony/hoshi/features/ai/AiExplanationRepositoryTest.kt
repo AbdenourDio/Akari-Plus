@@ -158,13 +158,15 @@ class AiExplanationRepositoryTest {
     }
 
     @Test
-    fun promptsAskForJapaneseScriptInsteadOfRomaji() {
+    fun promptsCoverEveryContentLanguageInItsOriginalScript() {
         listOf(
             AiPrompts.explanation(AiExplainRequest("読む", sentence = "本を読む人。"), "English"),
             AiPrompts.explanation(AiExplainRequest("読む"), "English"),
         ).forEach { prompt ->
-            assertTrue(prompt.systemInstruction.contains("Japanese script"))
+            for (language in listOf("Japanese", "Chinese", "Korean", "English")) assertTrue(prompt.systemInstruction.contains(language))
+            assertTrue(prompt.systemInstruction.contains("original script"))
             assertTrue(prompt.systemInstruction.contains("never in romaji"))
+            assertFalse(prompt.systemInstruction.contains("Japanese text"))
         }
     }
 

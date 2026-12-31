@@ -1429,7 +1429,7 @@
     <string name="bookshelf_empty_restore">从 Google 云端硬盘恢复</string>
     <string name="bookshelf_import_files_hint">从手机选择一本或多本</string>
     <string name="bookshelf_import_folder_hint">包含子文件夹中的所有 EPUB</string>
-    <string name="onboarding_welcome">阅读真正的日语书。点一下单词，就能理解它在句子里的意思。</string>
+    <string name="onboarding_welcome">阅读日语、汉语、英语或韩语原版书。点一下单词，就能理解它在句子里的意思。</string>
     <string name="onboarding_start">开始使用</string>
     <string name="onboarding_have_library">我的书库已在 Google 云端硬盘中</string>
     <string name="onboarding_dictionaries_title">选择辞典</string>
@@ -1438,12 +1438,12 @@
     <string name="onboarding_skip">暂时不要</string>
     <string name="onboarding_continue_background">在后台继续</string>
     <string name="dictionary_empty_title">查询任何单词</string>
-    <string name="dictionary_empty_message">输入或粘贴日语文本。查过的单词会留在这里，方便再次打开。</string>
+    <string name="dictionary_empty_message">输入或粘贴任意文本。查过的单词会留在这里，方便再次打开。</string>
     <string name="dictionary_missing_title">还没有辞典</string>
     <string name="dictionary_missing_message">添加辞典后，点按任何单词即可查看释义。</string>
     <string name="dictionary_missing_action">添加辞典</string>
     <string name="dictionary_no_match_format">没有找到“%1$s”</string>
-    <string name="dictionary_no_match_hint">请检查写法，或尝试辞书形，例如用 食べる 代替 食べた。</string>
+    <string name="dictionary_no_match_hint">请检查写法，或尝试单词的原形。</string>
     <string name="statistics_empty_title">这里会显示你的阅读记录</string>
     <string name="statistics_empty_message">阅读一分钟后，时长、速度和连续天数就会开始记录。</string>
     <string name="statistics_empty_action">前往书库</string>

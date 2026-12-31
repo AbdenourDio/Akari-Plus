@@ -1502,7 +1502,7 @@
     <string name="bookshelf_empty_restore">Restore from Google Drive</string>
     <string name="bookshelf_import_files_hint">Pick one or many from this phone</string>
     <string name="bookshelf_import_folder_hint">Every EPUB inside, including subfolders</string>
-    <string name="onboarding_welcome">Read real Japanese books. Tap any word, and understand it in its sentence.</string>
+    <string name="onboarding_welcome">Read real books in Japanese, Chinese, English or Korean. Tap any word, and understand it in its sentence.</string>
     <string name="onboarding_start">Get started</string>
     <string name="onboarding_have_library">I already have a library on Google Drive</string>
     <string name="onboarding_dictionaries_title">Choose your dictionaries</string>
@@ -1511,12 +1511,12 @@
     <string name="onboarding_skip">Not now</string>
     <string name="onboarding_continue_background">Continue in the background</string>
     <string name="dictionary_empty_title">Look up any word</string>
-    <string name="dictionary_empty_message">Type or paste Japanese text. The words you look up stay here, ready to open again.</string>
+    <string name="dictionary_empty_message">Type or paste any text. The words you look up stay here, ready to open again.</string>
     <string name="dictionary_missing_title">No dictionaries yet</string>
     <string name="dictionary_missing_message">Add a dictionary, and tapping any word will show what it means.</string>
     <string name="dictionary_missing_action">Add dictionaries</string>
     <string name="dictionary_no_match_format">No word matches “%1$s”</string>
-    <string name="dictionary_no_match_hint">Check the spelling, or try the word’s dictionary form, like 食べる for 食べた.</string>
+    <string name="dictionary_no_match_hint">Check the spelling, or try the word’s dictionary form.</string>
     <string name="statistics_empty_title">Your reading shows up here</string>
     <string name="statistics_empty_message">Read for a minute, and your time, speed and streak start to fill in.</string>
     <string name="statistics_empty_action">Go to my library</string>
