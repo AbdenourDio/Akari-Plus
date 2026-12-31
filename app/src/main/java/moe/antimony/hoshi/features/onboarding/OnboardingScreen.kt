@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -52,6 +53,7 @@ import moe.antimony.hoshi.dictionary.recommendedDictionariesForLanguage
 import moe.antimony.hoshi.features.dictionary.DictionaryViewModel
 import moe.antimony.hoshi.features.dictionary.displayNameRes
 import moe.antimony.hoshi.ui.ErrorDetailsText
+import moe.antimony.hoshi.ui.HoshiChoiceButtonGroup
 import moe.antimony.hoshi.ui.HoshiLinearProgressIndicator
 import moe.antimony.hoshi.ui.HoshiSettleEasing
 import moe.antimony.hoshi.ui.HoshiStarSky
@@ -62,8 +64,13 @@ import moe.antimony.hoshi.ui.theme.hoshiAccent
 import moe.antimony.hoshi.ui.theme.hoshiCardBorder
 import moe.antimony.hoshi.ui.theme.hoshiSurfaces
 
-/** One dictionary for meanings and one for how common a word is. */
-internal val StarterDictionaryIds = setOf("jitendex", "jiten")
+/** One dictionary for meanings and, where there is a good one, one for how common a word is. */
+internal val StarterDictionaryIds = mapOf(
+    ContentLanguageProfile.JapaneseLanguageId to listOf("jitendex", "jiten"),
+    ContentLanguageProfile.EnglishLanguageId to listOf("wty-simple-simple", "leipzig-english-web-rank"),
+    ContentLanguageProfile.ChineseLanguageId to listOf("wty-zh-en"),
+    ContentLanguageProfile.KoreanLanguageId to listOf("wty-ko-en"),
+)
 
 @Composable
 internal fun OnboardingHost(
@@ -78,6 +85,7 @@ internal fun OnboardingHost(
         exit = if (motion) fadeOut(tween(260)) else ExitTransition.None,
     ) {
         OnboardingScreen(
+            viewModel = viewModel,
             onDone = viewModel::finish,
             onOpenSync = {
                 viewModel.finish()
@@ -88,7 +96,7 @@ internal fun OnboardingHost(
 }
 
 @Composable
-private fun OnboardingScreen(onDone: () -> Unit, onOpenSync: () -> Unit) {
+private fun OnboardingScreen(viewModel: OnboardingViewModel, onDone: () -> Unit, onOpenSync: () -> Unit) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     val motion = hoshiMotionEnabled()
     BackHandler(enabled = choosing) { choosing = false }
@@ -104,7 +112,7 @@ private fun OnboardingScreen(onDone: () -> Unit, onOpenSync: () -> Unit) {
         ) { dictionaries ->
             Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
                 Column(Modifier.widthIn(max = 480.dp).fillMaxSize().padding(24.dp)) {
-                    if (dictionaries) DictionariesPage(onDone)
+                    if (dictionaries) DictionariesPage(viewModel, onDone)
                     else WelcomePage(onStart = { choosing = true }, onOpenSync = onOpenSync)
                 }
             }
@@ -126,11 +134,17 @@ private fun ColumnScope.WelcomePage(onStart: () -> Unit, onOpenSync: () -> Unit)
 }
 
 @Composable
-private fun ColumnScope.DictionariesPage(onDone: () -> Unit) {
+private fun ColumnScope.DictionariesPage(viewModel: OnboardingViewModel, onDone: () -> Unit) {
     val dictionaryViewModel: DictionaryViewModel = hiltViewModel()
     val state by dictionaryViewModel.uiState.collectAsStateWithLifecycle()
-    val choices = recommendedDictionariesForLanguage(ContentLanguageProfile.JapaneseLanguageId)
-    var selected by rememberSaveable { mutableStateOf(StarterDictionaryIds.toList()) }
+    val languageError by viewModel.languageError.collectAsStateWithLifecycle()
+    val languages = ContentLanguageProfile.Supported
+    var languageIndex by rememberSaveable { mutableIntStateOf(0) }
+    val language = languages[languageIndex]
+    val choices = recommendedDictionariesForLanguage(language.dictionaryLanguageId)
+    var selected by rememberSaveable(languageIndex) {
+        mutableStateOf(StarterDictionaryIds.getValue(language.dictionaryLanguageId))
+    }
     var requested by rememberSaveable { mutableStateOf(false) }
     val finished = requested && !state.isImporting && !state.isMutationInProgress && state.errorMessage == null
 
@@ -144,6 +158,16 @@ private fun ColumnScope.DictionariesPage(onDone: () -> Unit) {
             color = hoshiSurfaces.muted,
         )
         Spacer(Modifier.height(20.dp))
+        Text(stringResource(R.string.onboarding_language), style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        HoshiChoiceButtonGroup(
+            labels = languages.map { stringResource(it.displayNameRes) },
+            selectedIndex = languageIndex,
+            onSelected = { languageIndex = it },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.isImporting && !finished,
+        )
+        Spacer(Modifier.height(16.dp))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             choices.forEach { dictionary ->
                 DictionaryChoice(dictionary, dictionary.id in selected, enabled = !state.isImporting && !finished) { checked ->
@@ -151,7 +175,7 @@ private fun ColumnScope.DictionariesPage(onDone: () -> Unit) {
                 }
             }
         }
-        state.errorMessage?.let { error ->
+        (languageError ?: state.errorMessage)?.let { error ->
             Spacer(Modifier.height(16.dp))
             ErrorDetailsText(error.asString())
         }
@@ -173,12 +197,18 @@ private fun ColumnScope.DictionariesPage(onDone: () -> Unit) {
             stringResource(R.string.action_download),
             enabled = !state.isImporting && selected.isNotEmpty(),
             onClick = {
-                requested = true
-                dictionaryViewModel.importRecommendedDictionaries(choices.filter { it.id in selected })
+                val wanted = choices.filter { it.id in selected }
+                viewModel.chooseLanguage(language) {
+                    requested = true
+                    dictionaryViewModel.importRecommendedDictionaries(wanted)
+                }
             },
         )
-        // A slow download carries on in the background.
-        TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        // A slow download carries on in the background. Skipping it still keeps the chosen language.
+        TextButton(
+            onClick = { if (state.isImporting) onDone() else viewModel.chooseLanguage(language, onDone) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        ) {
             Text(stringResource(if (state.isImporting) R.string.onboarding_continue_background else R.string.onboarding_skip))
         }
     }

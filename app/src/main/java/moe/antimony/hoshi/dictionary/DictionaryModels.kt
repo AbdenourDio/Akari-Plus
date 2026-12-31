@@ -174,6 +174,22 @@ val RecommendedDictionaries: List<RecommendedDictionary> = listOf(
         description = "Frequency",
         languageId = ContentLanguageProfile.EnglishLanguageId,
     ),
+    RecommendedDictionary(
+        id = "wty-zh-en",
+        name = "Wiktionary Chinese-English",
+        type = DictionaryType.Term,
+        indexUrl = "https://huggingface.co/datasets/daxida/wty-release/resolve/main/latest/index/wty-zh-en-index.json?download=true",
+        description = "Term",
+        languageId = ContentLanguageProfile.ChineseLanguageId,
+    ),
+    RecommendedDictionary(
+        id = "wty-ko-en",
+        name = "Wiktionary Korean-English",
+        type = DictionaryType.Term,
+        indexUrl = "https://huggingface.co/datasets/daxida/wty-release/resolve/main/latest/index/wty-ko-en-index.json?download=true",
+        description = "Term",
+        languageId = ContentLanguageProfile.KoreanLanguageId,
+    ),
 )
 
 fun recommendedDictionariesForLanguage(languageId: String): List<RecommendedDictionary> =

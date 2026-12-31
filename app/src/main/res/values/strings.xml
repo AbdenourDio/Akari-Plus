@@ -1507,6 +1507,7 @@
     <string name="onboarding_have_library">I already have a library on Google Drive</string>
     <string name="onboarding_dictionaries_title">Choose your dictionaries</string>
     <string name="onboarding_dictionaries_message">These open when you tap a word. You can add more later.</string>
+    <string name="onboarding_language">Language to learn</string>
     <string name="onboarding_done">Open my library</string>
     <string name="onboarding_skip">Not now</string>
     <string name="onboarding_continue_background">Continue in the background</string>

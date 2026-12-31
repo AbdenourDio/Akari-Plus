@@ -5,6 +5,11 @@ Release notes for v1.4.0 and earlier are in [CHANGELOG_ARCHIVE.md](CHANGELOG_ARC
 
 ## [Unreleased]
 
+### Added
+
+- Choose Japanese, English, Chinese or Korean on the welcome screen to set up the app and starter dictionaries for that language.
+- Download recommended Chinese-English and Korean-English dictionaries.
+
 ### Fixed
 
 - AI explanations now recognize Chinese, English and Korean books instead of treating every text as Japanese.

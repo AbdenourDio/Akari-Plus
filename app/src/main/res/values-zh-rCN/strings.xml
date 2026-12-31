@@ -1434,6 +1434,7 @@
     <string name="onboarding_have_library">我的书库已在 Google 云端硬盘中</string>
     <string name="onboarding_dictionaries_title">选择辞典</string>
     <string name="onboarding_dictionaries_message">点按单词时会显示这些辞典。以后可以继续添加。</string>
+    <string name="onboarding_language">学习语言</string>
     <string name="onboarding_done">打开我的书库</string>
     <string name="onboarding_skip">暂时不要</string>
     <string name="onboarding_continue_background">在后台继续</string>
