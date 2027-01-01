@@ -107,7 +107,7 @@ internal fun BookshelfFixture(
         contextMenuTarget = contextTarget.value, onContextMenuTargetChange = { contextTarget.value = it },
         remoteContextMenuTarget = remoteTarget.value, onRemoteContextMenuTargetChange = { remoteTarget.value = it },
         onDeleteCandidate = {}, onExportCandidate = {}, onMarkReadCandidate = {}, onMarkUnreadCandidate = {},
-        onRenameCandidate = {}, onEditSeries = onEditSeries, onMoveBook = { _, _ -> }, onCreateShelfForBook = onCreateShelfForBook,
+        onRenameCandidate = {}, onEditSeries = onEditSeries, onChooseCover = {}, onRestoreCover = {}, onMoveBook = { _, _ -> }, onCreateShelfForBook = onCreateShelfForBook,
         profileState = profileState,
         onSetBookProfile = { _, _ -> }, syncSettings = SyncSettings(), driveAuthStatus = null,
         onSyncBook = { _, _ -> }, onDownloadBook = {},

@@ -208,6 +208,10 @@
     <string name="bookshelf_section_series">Series</string>
     <string name="bookshelf_series_detail_count" comment="Author or representative book title, followed by the series book count">%1$s · %2$s</string>
     <string name="bookshelf_series_edit">Edit series</string>
+    <string name="bookshelf_cover">Cover</string>
+    <string name="bookshelf_cover_choose">Choose a picture</string>
+    <string name="bookshelf_cover_restore">Use the book’s own cover</string>
+    <string name="bookshelf_cover_change_failed">Could not change the cover.</string>
     <string name="bookshelf_set_series">Set series</string>
     <string name="bookshelf_series_search_or_create">Find or create a series</string>
     <string name="bookshelf_series_create_format">Create “%1$s”</string>

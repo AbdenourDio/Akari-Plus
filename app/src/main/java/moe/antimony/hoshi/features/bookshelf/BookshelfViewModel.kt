@@ -989,6 +989,17 @@ internal class BookshelfViewModel private constructor(
         }
     }
 
+    fun changeCover(entry: BookEntry, picture: Uri) = editCover(entry) { repository.changeCover(entry, picture) }
+
+    fun restoreOriginalCover(entry: BookEntry) = editCover(entry) { repository.restoreOriginalCover(entry) }
+
+    private fun editCover(entry: BookEntry, edit: suspend () -> Unit) {
+        launchBookshelfOperation(UiText.Resource(R.string.bookshelf_cover_change_failed)) {
+            edit()
+            refreshEditedBooks(listOf(entry))
+        }
+    }
+
     fun setBookProfile(entry: BookEntry, profileId: String?) {
         launchBookshelfOperation {
             repository.setBookProfile(entry, profileId)
@@ -1487,15 +1498,16 @@ internal class BookshelfViewModel private constructor(
         }
     }
 
-    private fun launchBookshelfOperation(block: suspend () -> Unit): Job = workScope.launch {
+    private fun launchBookshelfOperation(
+        errorPrefix: UiText = UiText.Resource(R.string.bookshelf_update_failed),
+        block: suspend () -> Unit,
+    ): Job = workScope.launch {
         try {
             block()
         } catch (error: Throwable) {
             if (error is CancellationException) throw error
             _uiState.update {
-                it.copy(
-                    errorMessage = UiText.Resource(R.string.bookshelf_update_failed).withErrorDetails(error),
-                )
+                it.copy(errorMessage = errorPrefix.withErrorDetails(error))
             }
         }
     }

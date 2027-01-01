@@ -2,6 +2,8 @@ package moe.antimony.hoshi.features.bookshelf
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.ImageDecoder
 import android.os.Build
 import android.os.SystemClock
@@ -9,6 +11,7 @@ import android.os.Trace
 import android.util.Log
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
+import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
 import java.io.File
 import java.io.IOException
@@ -283,6 +286,34 @@ internal class AndroidBookCoverThumbnailEncoder @Inject constructor() : BookCove
 
     private companion object {
         const val LogTag = "HoshiCoverPipeline"
+    }
+}
+
+private const val ChosenCoverMaxDimensionPx = 1600
+
+/**
+ * Encodes a picture chosen as a cover. JPEG at a bounded size keeps camera photos small to sync
+ * and readable by every cover consumer. Returns false when the picture cannot be decoded.
+ */
+internal fun writeChosenBookCover(source: File, destination: File): Boolean {
+    val decoded = decodeCoverThumbnail(source, ChosenCoverMaxDimensionPx) ?: return false
+    // JPEG has no transparency and would turn it black.
+    val opaque = if (decoded.hasAlpha()) {
+        createBitmap(decoded.width, decoded.height).also { paper ->
+            Canvas(paper).apply {
+                drawColor(Color.WHITE)
+                drawBitmap(decoded, 0f, 0f, null)
+            }
+            decoded.recycle()
+        }
+    } else decoded
+    try {
+        destination.outputStream().buffered().use { output ->
+            if (!opaque.compress(Bitmap.CompressFormat.JPEG, 90, output)) throw IOException("Unable to encode the chosen cover.")
+        }
+        return true
+    } finally {
+        opaque.recycle()
     }
 }
 

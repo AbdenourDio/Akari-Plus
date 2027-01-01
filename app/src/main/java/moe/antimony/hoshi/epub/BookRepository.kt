@@ -56,7 +56,7 @@ class BookRepository private constructor(
     private val clock: BookClock,
     internal val statisticsStore: BookStatisticsStore,
     internal val workRegistry: BookWorkRegistry,
-    parser: EpubBookParser,
+    private val parser: EpubBookParser,
 ) : ReaderRouteBookRepository, SasayakiSidecarRepository {
     @Inject
     constructor(
@@ -302,30 +302,63 @@ class BookRepository private constructor(
                 val mediaType = parsedBook.mediaType(href)
                 if (mediaType !in setOf("image/jpeg", "image/png", "image/gif", "image/webp")) return@withLock
                 // Publish the file, metadata and sync source together even if opening is cancelled.
-                // A separate name keeps the previous cover intact until this succeeds.
                 withContext(NonCancellable) publish@{
-                    val cover = fileDataSource.writeCoverResource(bookRoot, parsedBook, "cover-restored-${UUID.randomUUID()}.${mediaType.coverExtension()}")
-                        ?: return@publish
-                    try {
-                        sidecarDataSource.saveMetadata(bookRoot, metadata.copy(cover = cover))
-                        onBookChange?.invoke(bookRoot.name.syncKey(), SyncFileType.cover)
-                        statisticsStore.invalidateSnapshot()
-                    } catch (error: Exception) {
-                        try {
-                            sidecarDataSource.saveMetadata(bookRoot, metadata)
-                        } catch (rollbackError: Exception) {
-                            error.addSuppressed(rollbackError)
-                        }
-                        // A missing file also makes the next opening retry if metadata rollback failed.
-                        bookRoot.resolve(File(cover).name).delete()
-                        throw error
-                    }
+                    val cover = fileDataSource.writeRestoredCover(bookRoot, parsedBook) ?: return@publish
+                    publishCover(bookRoot, metadata, cover)
                 }
             }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             ErrorDiagnosticEvents.buffer.record(UiText.Resource(R.string.reader_cover_restore_failed), error)
+        }
+    }
+
+    /** Caller holds the storage lock. New covers use a new name, so the previous one stays intact until this succeeds. */
+    private suspend fun publishCover(bookRoot: File, metadata: BookMetadata, cover: String?) {
+        try {
+            sidecarDataSource.saveMetadata(bookRoot, metadata.copy(cover = cover))
+            onBookChange?.invoke(bookRoot.name.syncKey(), SyncFileType.cover)
+            statisticsStore.invalidateSnapshot()
+        } catch (error: Exception) {
+            try {
+                sidecarDataSource.saveMetadata(bookRoot, metadata)
+            } catch (rollbackError: Exception) {
+                error.addSuppressed(rollbackError)
+            }
+            // A missing file also makes the next opening retry if metadata rollback failed.
+            if (cover != null) bookRoot.resolve(File(cover).name).delete()
+            throw error
+        }
+    }
+
+    /** Uses an already encoded JPEG as the cover and queues it for sync. */
+    suspend fun replaceCover(entry: BookEntry, jpeg: File) = changeCover(entry) { root ->
+        val destination = root.resolve("cover-custom-${UUID.randomUUID()}.jpg")
+        try {
+            // Copy instead of moving: a moved file would keep the cache directory's group.
+            jpeg.copyTo(destination)
+        } catch (error: Exception) {
+            destination.delete()
+            throw error
+        }
+        "Books/${root.name}/${destination.name}"
+    }
+
+    /** Goes back to the cover inside the local EPUB, or to none when the EPUB has no usable cover. */
+    suspend fun restoreOriginalCover(entry: BookEntry) {
+        val parsedBook = withContext(ioDispatcher) { parser.parse(entry) }
+        changeCover(entry) { root -> fileDataSource.writeRestoredCover(root, parsedBook) }
+    }
+
+    private suspend fun changeCover(entry: BookEntry, write: suspend (File) -> String?): Unit = withContext(ioDispatcher) {
+        storageLock.withLock {
+            val metadata = loadMetadata(entry.root)?.takeIf { it.id == entry.metadata.id } ?: return@withLock
+            val previous = fileDataSource.coverFile(BookEntry(entry.root, metadata))
+            withContext(NonCancellable) {
+                publishCover(entry.root, metadata, write(entry.root))
+                previous?.delete()
+            }
         }
     }
 
@@ -862,6 +895,12 @@ class BookFileDataSource(
 
     suspend fun epubFile(bookRoot: File, metadata: BookMetadata?): File? = withContext(ioDispatcher) {
         resolveBookEpub(bookRoot, metadata)
+    }
+
+    /** Writes the EPUB's cover under a new name, leaving any current cover file untouched. */
+    internal suspend fun writeRestoredCover(bookRoot: File, parsedBook: EpubBook): String? {
+        val mediaType = parsedBook.mediaType(parsedBook.coverHref ?: return null)
+        return writeCoverResource(bookRoot, parsedBook, "cover-restored-${UUID.randomUUID()}.${mediaType.coverExtension()}")
     }
 
     suspend fun writeCoverResource(bookRoot: File, parsedBook: EpubBook, destinationName: String? = null): String? = withContext(ioDispatcher) {

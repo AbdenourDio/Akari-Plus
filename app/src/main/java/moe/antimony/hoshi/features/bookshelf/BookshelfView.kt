@@ -23,6 +23,7 @@ import android.net.Uri
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -79,6 +80,9 @@ import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import moe.antimony.hoshi.ui.HoshiAlertDialog as AlertDialog
 import androidx.compose.material.icons.outlined.LibraryAddCheck
@@ -294,6 +298,13 @@ internal fun BookshelfView(
         booksViewModel.exportBook(candidate, uri)
     }
 
+    var coverCandidateId by rememberSaveable { mutableStateOf<String?>(null) }
+    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val candidate = uiState.bookEntries.find { it.metadata.id == coverCandidateId }
+        coverCandidateId = null
+        if (uri != null && candidate != null) booksViewModel.changeCover(candidate, uri)
+    }
+
     fun launchBookImporter(shelfName: String?) {
         importShelf = shelfName
         importer.launch(ImportFileType.Epub.mimeTypes)
@@ -398,6 +409,11 @@ internal fun BookshelfView(
         },
         onMarkUnreadCandidate = { markUnreadCandidate = it },
         onEditSeries = { seriesCandidateId = it.metadata.id },
+        onChooseCover = {
+            coverCandidateId = it.metadata.id
+            coverPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        },
+        onRestoreCover = booksViewModel::restoreOriginalCover,
         onRenameCandidate = {
             renameCandidate = it
             renameTextState.replaceTextAndSelectStart(it.displayTitle)
@@ -869,6 +885,8 @@ internal fun BooksTab(
     onMarkUnreadCandidate: (BookEntry) -> Unit,
     onRenameCandidate: (BookEntry) -> Unit,
     onEditSeries: (BookEntry) -> Unit,
+    onChooseCover: (BookEntry) -> Unit,
+    onRestoreCover: (BookEntry) -> Unit,
     onMoveBook: (BookEntry, String?) -> Unit,
     onCreateShelfForBook: (BookEntry) -> Unit,
     profileState: ProfileState,
@@ -1197,6 +1215,8 @@ internal fun BooksTab(
                                 onMarkUnreadCandidate = onMarkUnreadCandidate,
                                 onRenameCandidate = onRenameCandidate,
                                 onEditSeries = onEditSeries,
+                                onChooseCover = onChooseCover,
+                                onRestoreCover = onRestoreCover,
                                 onDeleteCandidate = onDeleteCandidate,
                                 onExportCandidate = onExportCandidate,
                                 profileState = profileState,
@@ -2067,7 +2087,7 @@ private fun ReadingProgressPill(progress: Double, modifier: Modifier = Modifier)
     }
 }
 
-private enum class BookSubmenu { Move, Profile, Mark, Sync }
+private enum class BookSubmenu { Move, Profile, Mark, Cover, Sync }
 
 @Composable
 internal fun BookContextMenu(
@@ -2085,6 +2105,8 @@ internal fun BookContextMenu(
     onMarkUnreadCandidate: (BookEntry) -> Unit,
     onRenameCandidate: (BookEntry) -> Unit,
     onEditSeries: (BookEntry) -> Unit,
+    onChooseCover: (BookEntry) -> Unit,
+    onRestoreCover: (BookEntry) -> Unit,
     onDeleteCandidate: (BookEntry) -> Unit,
     onExportCandidate: (BookEntry) -> Unit,
     profileState: ProfileState,
@@ -2103,7 +2125,7 @@ internal fun BookContextMenu(
         val ttuMode = syncSettings?.takeIf { it.enabled && it.provider == SyncProvider.Ttu }?.mode
         val showDownload = syncSettings?.enabled == true && syncSettings.provider == SyncProvider.Gdrive &&
             entry.metadata.epub == null && !entry.metadata.epubRemoved
-        val organizationCount = if (hideMove) 4 else 5
+        val organizationCount = if (hideMove) 5 else 6
         val transferCount = if (ttuMode != null || showDownload) 2 else 1
         val itemCount = organizationCount + transferCount + 1
         Box(Modifier.padding(BookMenuShadowGutter)) {
@@ -2123,14 +2145,14 @@ internal fun BookContextMenu(
                 }
                 HoshiSubmenu(
                     stringResource(R.string.bookshelf_profile), Icons.Rounded.Person, submenu == BookSubmenu.Profile,
-                    index = organizationCount - 4, count = itemCount,
+                    index = organizationCount - 5, count = itemCount,
                     onExpandedChange = { submenu = if (it) BookSubmenu.Profile else null },
                 ) {
                     ProfileDestinationItems(entry, profileState) { id -> onSetBookProfile(entry, id); dismiss() }
                 }
                 HoshiSubmenu(
                     stringResource(R.string.bookshelf_mark), Icons.Rounded.TaskAlt, submenu == BookSubmenu.Mark,
-                    index = organizationCount - 3, count = itemCount,
+                    index = organizationCount - 4, count = itemCount,
                     onExpandedChange = { submenu = if (it) BookSubmenu.Mark else null },
                 ) {
                     ReadingStateActions(readingState.canMarkRead, readingState.canMarkUnread, editDate = entry.metadata.completed?.value != null) { action ->
@@ -2141,8 +2163,23 @@ internal fun BookContextMenu(
                         dismiss()
                     }
                 }
-                BookActionItem(R.string.bookshelf_series_edit, Icons.Rounded.CollectionsBookmark, index = organizationCount - 2, count = itemCount) { onEditSeries(entry); onDismiss() }
-                BookActionItem(R.string.action_rename, Icons.Rounded.Edit, index = organizationCount - 1, count = itemCount) { onRenameCandidate(entry); onDismiss() }
+                BookActionItem(R.string.bookshelf_series_edit, Icons.Rounded.CollectionsBookmark, index = organizationCount - 3, count = itemCount) { onEditSeries(entry); onDismiss() }
+                BookActionItem(R.string.action_rename, Icons.Rounded.Edit, index = organizationCount - 2, count = itemCount) { onRenameCandidate(entry); onDismiss() }
+                HoshiSubmenu(
+                    stringResource(R.string.bookshelf_cover), Icons.Rounded.Image, submenu == BookSubmenu.Cover,
+                    index = organizationCount - 1, count = itemCount,
+                    onExpandedChange = { submenu = if (it) BookSubmenu.Cover else null },
+                ) {
+                    BookActionItem(R.string.bookshelf_cover_choose, Icons.Rounded.PhotoLibrary, index = 0, count = 2) {
+                        onChooseCover(entry)
+                        dismiss()
+                    }
+                    BookActionItem(R.string.bookshelf_cover_restore, Icons.Rounded.RestartAlt, index = 1, count = 2,
+                        enabled = entry.metadata.epub != null) {
+                        onRestoreCover(entry)
+                        dismiss()
+                    }
+                }
 
                 HoshiMenuDivider()
                 if (ttuMode == SyncMode.Manual) {

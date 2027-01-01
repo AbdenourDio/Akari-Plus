@@ -92,6 +92,44 @@ class ReaderCoverRecoveryTest {
         assertTrue(changes.isEmpty())
     }
 
+    @Test fun chosenCoverReplacesTheOldOneSyncsAndSurvivesOpening() = runBlocking {
+        val entry = fixture("cover.png")
+        val old = entry.root.resolve("cover.png").apply { writeBytes(bitmap) }
+        val jpeg = temporary.newFile("chosen.jpg").apply { writeBytes(byteArrayOf(9, 8, 7)) }
+        val changes = mutableListOf<SyncFileType?>()
+        repository.onBookChange = { _, type -> changes += type }
+
+        repository.replaceCover(entry, jpeg)
+
+        assertEquals(listOf<SyncFileType?>(SyncFileType.cover), changes)
+        assertFalse(old.exists())
+        assertArrayEquals(byteArrayOf(9, 8, 7), open(entry).bookCoverFile!!.readBytes())
+        assertEquals("Custom title", repository.loadMetadata(entry.root)!!.title)
+    }
+
+    @Test fun failedCoverChangeKeepsTheOldCover() = runBlocking {
+        val entry = fixture("cover.png")
+        entry.root.resolve("cover.png").writeBytes(bitmap)
+        val failure = IOException("Fixture sync bookkeeping write failed")
+        repository.onBookChange = { _, _ -> throw failure }
+
+        val thrown = runCatching { repository.replaceCover(entry, temporary.newFile("chosen.jpg")) }.exceptionOrNull()
+
+        assertTrue(generateSequence(thrown) { it.cause }.any { it === failure })
+        assertEquals(entry.metadata.cover, repository.loadMetadata(entry.root)!!.cover)
+        assertEquals(listOf("cover.png"), entry.root.listFiles()!!.filter { it.name.startsWith("cover") }.map { it.name })
+    }
+
+    @Test fun restoringTheOriginalRemovesAChosenCoverWhenTheEpubHasNone() = runBlocking {
+        val entry = fixture("cover-custom.jpg")
+        val chosen = entry.root.resolve("cover-custom.jpg").apply { writeBytes(bitmap) }
+
+        repository.restoreOriginalCover(entry)
+
+        assertNull(repository.loadMetadata(entry.root)!!.cover)
+        assertFalse(chosen.exists())
+    }
+
     @Test fun openingRepairsSvgEvenWhenRemoteFileWasNamedJpeg() = runBlocking {
         val entry = fixture("cover_1_6.jpeg")
         entry.root.resolve("cover_1_6.jpeg").writeText("<?xml version='1.0'?><svg xmlns='http://www.w3.org/2000/svg'><image href='cover.png'/></svg>")

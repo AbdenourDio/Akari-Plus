@@ -2648,6 +2648,16 @@ class BookshelfViewModelTest {
     }
 
     @Test
+    fun editingACoverPublishesTheNewCover() {
+        val entry = bookEntry("book-a")
+        val viewModel = BookshelfViewModel(FakeBookshelfRepository(entries = listOf(entry)), testScope())
+
+        viewModel.restoreOriginalCover(entry)
+
+        assertEquals("Books/book/cover-restored.jpg", viewModel.uiState.value.bookEntries.single().metadata.cover)
+    }
+
+    @Test
     fun setBookProfilePersistsProfileAndReloadsShelf() {
         val entry = bookEntry("book-a")
         val repository = FakeBookshelfRepository(entries = listOf(entry))
@@ -3139,6 +3149,17 @@ class BookshelfViewModelTest {
             localUpdateError?.let { throw it }
             renamedBooks += entry to title
             entries = entries.map { if (it.metadata.id == entry.metadata.id) it.copy(metadata = it.metadata.copy(renamedTitle = title)) else it }
+        }
+
+        override suspend fun changeCover(entry: BookEntry, picture: android.net.Uri) {
+            localUpdateError?.let { throw it }
+            setCover(entry, "Books/book/cover-custom.jpg")
+        }
+
+        override suspend fun restoreOriginalCover(entry: BookEntry) = setCover(entry, "Books/book/cover-restored.jpg")
+
+        private fun setCover(entry: BookEntry, cover: String) {
+            entries = entries.map { if (it.metadata.id == entry.metadata.id) it.copy(metadata = it.metadata.copy(cover = cover)) else it }
         }
 
         override suspend fun setBookProfile(entry: BookEntry, profileId: String?) {

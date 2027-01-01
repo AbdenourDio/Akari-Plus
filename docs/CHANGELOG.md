@@ -5,8 +5,11 @@ Release notes for v1.4.0 and earlier are in [CHANGELOG_ARCHIVE.md](CHANGELOG_ARC
 
 ## [Unreleased]
 
+## [v1.7.2] - 2027-01-01
+
 ### Added
 
+- Change a book’s cover from its menu in **Library**: choose your own picture, or go back to the book’s own cover.
 - Choose Japanese, English, Chinese or Korean on the welcome screen to set up the app and starter dictionaries for that language.
 - Download recommended Chinese-English and Korean-English dictionaries.
 

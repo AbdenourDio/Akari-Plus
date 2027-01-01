@@ -100,6 +100,8 @@ internal interface BookshelfRepository {
     suspend fun markUnread(entry: BookEntry)
     suspend fun setSeriesVolume(entry: BookEntry, volume: String?): BookMetadata?
     suspend fun renameBook(entry: BookEntry, title: String?)
+    suspend fun changeCover(entry: BookEntry, picture: Uri)
+    suspend fun restoreOriginalCover(entry: BookEntry)
     suspend fun setBookProfile(entry: BookEntry, profileId: String?)
     suspend fun updateViewSettings(transform: (BookshelfSettings) -> BookshelfSettings): BookshelfSettings
     suspend fun syncBook(
@@ -357,6 +359,22 @@ internal class AndroidBookshelfRepository @Inject constructor(
             bookRepository.saveMetadata(entry.root, metadata.copy(renamedTitle = title, modified = System.currentTimeMillis()))
         }
     }
+
+    override suspend fun changeCover(entry: BookEntry, picture: Uri): Unit = withContext(ioDispatcher) {
+        val chosen = File.createTempFile("chosen-cover-", ".tmp", cacheDir)
+        val encoded = File.createTempFile("chosen-cover-", ".jpg", cacheDir)
+        try {
+            val input = contentResolver.openInputStream(picture) ?: error("Unable to open the chosen picture.")
+            input.use { source -> chosen.outputStream().use(source::copyTo) }
+            check(writeChosenBookCover(chosen, encoded)) { "The chosen file is not a picture that can be read." }
+            bookRepository.replaceCover(entry, encoded)
+        } finally {
+            chosen.delete()
+            encoded.delete()
+        }
+    }
+
+    override suspend fun restoreOriginalCover(entry: BookEntry) = bookRepository.restoreOriginalCover(entry)
 
     override suspend fun setBookProfile(entry: BookEntry, profileId: String?) = withContext(ioDispatcher) {
         bookRepository.storageLock.withLock {

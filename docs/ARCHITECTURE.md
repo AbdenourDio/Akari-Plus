@@ -435,6 +435,9 @@ Validation guidance and failure injection methods are in
   sync. Publication finishes across cancellation; repair failures stay nonfatal
   and retry on the next opening. Normal covers, books without a usable bitmap
   cover and Sasayaki matches remain unchanged; there is no library-wide migration or remote orphan cleanup.
+  `BookRepository.replaceCover` and `restoreOriginalCover` share that publication step: each writes a new
+  file name, marks only the cover for sync and then deletes the previous file. `writeChosenBookCover`
+  re-encodes a picked picture as a bounded JPEG first, so sync and every cover consumer see one format.
 - `BookStorageLock` serializes atomic sidecar/statistics transactions.
   Book backup restore holds it while replacing or rolling back the library.
   TTU import builds and parses a complete replacement in staging before publishing
